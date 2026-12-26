@@ -110,7 +110,12 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
     Math.max(0, Math.min(initialPage, maxPageIndex))
   );
   const [viewMode, setViewMode] = useState<'page' | 'scroll'>(() =>
-    story.collection === 'blogger' ? 'scroll' : 'page'
+    story.collection === 'blogger' ||
+    story.collection === 'love' ||
+    story.collection === 'akbar-birbal' ||
+    story.collection === 'tenali-rama'
+      ? 'scroll'
+      : 'page'
   );
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
   const [showSettings, setShowSettings] = useState(false);
@@ -134,7 +139,14 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
   // Reset when switching to another story (e.g. Next Story button)
   useEffect(() => {
     setPageIndex(Math.max(0, Math.min(initialPage, story.pages.length)));
-    setViewMode(story.collection === 'blogger' ? 'scroll' : 'page');
+    setViewMode(
+      story.collection === 'blogger' ||
+        story.collection === 'love' ||
+        story.collection === 'akbar-birbal' ||
+        story.collection === 'tenali-rama'
+        ? 'scroll'
+        : 'page'
+    );
     mainScrollRef.current?.scrollTo({top: 0});
     stopSpeech();
   }, [story.id, story.collection, initialPage, story.pages.length, stopSpeech]);
@@ -390,11 +402,17 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
                 <p className={`text-xs font-medium ${theme.muted}`}>
                   {story.collection === 'panchatantra'
                     ? 'पंचतंत्र कथा'
-                    : story.collection === 'blogger'
-                      ? story.language === 'hi'
-                        ? 'कहानी वाले बाबा'
-                        : 'Blog Story'
-                      : story.category}{' '}
+                    : story.collection === 'akbar-birbal'
+                      ? 'अकबर-बीरबल कथा'
+                      : story.collection === 'tenali-rama'
+                        ? 'तेनालीराम कथा'
+                        : story.collection === 'love'
+                          ? 'प्रेम कथा'
+                          : story.collection === 'blogger'
+                            ? story.language === 'hi'
+                              ? 'कहानी वाले बाबा'
+                              : 'Blog Story'
+                            : story.category}{' '}
                   · {story.readMinutes} {story.language === 'hi' ? 'मिनट पढ़ें' : 'min read'}
                 </p>
                 <h1 className="font-display text-2xl font-semibold leading-snug sm:text-4xl">
@@ -575,11 +593,17 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
                   <span className={`text-xs font-medium tabular-nums ${theme.muted}`}>
                     {story.collection === 'panchatantra'
                       ? `अध्याय ${pageIndex + 1} · पंचतंत्र`
-                      : story.collection === 'blogger'
-                        ? story.language === 'hi'
-                          ? `अध्याय ${pageIndex + 1} · कहानी वाले बाबा`
-                          : `Chapter ${pageIndex + 1} · Blog`
-                        : `Chapter ${pageIndex + 1} · ${story.category}`}
+                      : story.collection === 'akbar-birbal'
+                        ? `अध्याय ${pageIndex + 1} · अकबर-बीरबल`
+                        : story.collection === 'tenali-rama'
+                          ? `अध्याय ${pageIndex + 1} · तेनालीराम`
+                          : story.collection === 'love'
+                            ? `अध्याय ${pageIndex + 1} · प्रेम कथा`
+                            : story.collection === 'blogger'
+                              ? story.language === 'hi'
+                                ? `अध्याय ${pageIndex + 1} · कहानी वाले बाबा`
+                                : `Chapter ${pageIndex + 1} · Blog`
+                              : `Chapter ${pageIndex + 1} · ${story.category}`}
                   </span>
                   <button
                     type="button"

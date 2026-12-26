@@ -7,11 +7,14 @@ import {
   Plus,
   Sun,
 } from 'lucide-react';
+import {AKBAR_BIRBAL_STORIES} from './data/akbarBirbalStories';
 import {BLOGGER_STORIES} from './data/bloggerStories';
 import {BUILT_IN_STORIES} from './data/builtInStories';
 import {HINDI_STORIES} from './data/hindiStories';
 import {HINDI_STORIES_EXTRA} from './data/hindiStoriesExtra';
+import {LOVE_STORIES} from './data/loveStories';
 import {PANCHATANTRA_STORIES} from './data/panchatantraStories';
+import {TENALI_RAMA_STORIES} from './data/tenaliRamaStories';
 import {AboutDeveloperModal} from './components/AboutDeveloper';
 import {BookmarksView} from './components/BookmarksView';
 import {JokesShayariView} from './components/JokesShayariView';
@@ -75,7 +78,13 @@ export default function App() {
 
     const bundledUrls = Array.from(
       new Set(
-        [...BUILT_IN_STORIES, ...PANCHATANTRA_STORIES]
+        [
+          ...BUILT_IN_STORIES,
+          ...PANCHATANTRA_STORIES,
+          ...AKBAR_BIRBAL_STORIES,
+          ...TENALI_RAMA_STORIES,
+          ...LOVE_STORIES,
+        ]
           .map((s) => s.coverUrl)
           .filter((u): u is string => Boolean(u))
       )
@@ -96,6 +105,9 @@ export default function App() {
     () => [
       ...customStories,
       ...PANCHATANTRA_STORIES,
+      ...AKBAR_BIRBAL_STORIES,
+      ...TENALI_RAMA_STORIES,
+      ...LOVE_STORIES,
       ...BLOGGER_STORIES,
       ...HINDI_STORIES,
       ...HINDI_STORIES_EXTRA,

@@ -35,7 +35,7 @@ export interface Story {
   title: string;
   author: string;
   category: Exclude<StoryCategory, 'My Stories'>;
-  collection?: 'panchatantra' | 'blogger';
+  collection?: 'panchatantra' | 'blogger' | 'love' | 'akbar-birbal' | 'tenali-rama';
   language?: StoryLanguage;
   moral?: string;
   moralShort?: string;

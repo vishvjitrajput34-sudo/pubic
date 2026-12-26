@@ -369,23 +369,29 @@ export const JokesShayariView: React.FC = () => {
 
         {/* Category Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => {
-                setCategory(cat);
-                setVisibleCount(PAGE_SIZE);
-              }}
-              className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-xl px-4 text-xs font-medium transition-colors cursor-pointer ${
-                category === cat
-                  ? 'bg-[#1A4A43] text-[#F6F4EF] dark:bg-[#E2B459] dark:text-[#101615]'
-                  : 'bg-[#ECE8DF]/80 text-[#3F4D49] hover:bg-[#E1DBD0] dark:bg-[#18211F] dark:text-[#B8C4BF]'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+          {categories.map((cat) => {
+            const count =
+              cat === 'All'
+                ? allItems.length
+                : allItems.filter((item) => item.category === cat).length;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setCategory(cat);
+                  setVisibleCount(PAGE_SIZE);
+                }}
+                className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-xl px-4 text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                  category === cat
+                    ? 'bg-[#1A4A43] text-[#F6F4EF] dark:bg-[#E2B459] dark:text-[#101615]'
+                    : 'bg-[#ECE8DF]/80 text-[#3F4D49] hover:bg-[#E1DBD0] dark:bg-[#18211F] dark:text-[#B8C4BF]'
+                }`}
+              >
+                {cat === 'All' ? `All (${count})` : `${cat} (${count})`}
+              </button>
+            );
+          })}
         </div>
       </div>
 

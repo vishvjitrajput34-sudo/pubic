@@ -24,11 +24,21 @@ interface LibraryViewProps {
   onDeleteStory: (storyId: string) => void;
 }
 
-type CategoryFilter = 'All' | 'Panchatantra' | 'Blogger' | StoryCategory;
+type CategoryFilter =
+  | 'All'
+  | 'Panchatantra'
+  | 'AkbarBirbal'
+  | 'TenaliRama'
+  | 'Love'
+  | 'Blogger'
+  | StoryCategory;
 
 const CATEGORIES: CategoryFilter[] = [
   'All',
   'Panchatantra',
+  'AkbarBirbal',
+  'TenaliRama',
+  'Love',
   'Blogger',
   'Bedtime',
   'Folklore',
@@ -68,6 +78,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     () => stories.filter((s) => s.collection === 'panchatantra'),
     [stories]
   );
+  const akbarBirbalCount = useMemo(
+    () => stories.filter((s) => s.collection === 'akbar-birbal').length,
+    [stories]
+  );
+  const tenaliRamaCount = useMemo(
+    () => stories.filter((s) => s.collection === 'tenali-rama').length,
+    [stories]
+  );
+  const loveCount = useMemo(
+    () => stories.filter((s) => s.collection === 'love').length,
+    [stories]
+  );
   const bloggerCount = useMemo(
     () => stories.filter((s) => s.collection === 'blogger').length,
     [stories]
@@ -98,11 +120,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           ? true
           : selectedCategory === 'Panchatantra'
             ? story.collection === 'panchatantra'
-            : selectedCategory === 'Blogger'
-              ? story.collection === 'blogger'
-              : selectedCategory === 'My Stories'
-                ? Boolean(story.isCustom)
-                : story.category === selectedCategory;
+            : selectedCategory === 'AkbarBirbal'
+              ? story.collection === 'akbar-birbal'
+              : selectedCategory === 'TenaliRama'
+                ? story.collection === 'tenali-rama'
+                : selectedCategory === 'Love'
+                  ? story.collection === 'love'
+                  : selectedCategory === 'Blogger'
+                    ? story.collection === 'blogger'
+                    : selectedCategory === 'My Stories'
+                      ? Boolean(story.isCustom)
+                      : story.category === selectedCategory;
 
       if (!matchesCategory) return false;
       if (!q) return true;
@@ -283,11 +311,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               const label =
                 category === 'Panchatantra'
                   ? `पंचतंत्र (${panchatantraStories.length})`
-                  : category === 'Blogger'
-                    ? `कहानी वाले बाबा (${bloggerCount})`
-                    : category === 'My Stories' && customCount > 0
-                      ? `${category} (${customCount})`
-                      : category;
+                  : category === 'AkbarBirbal'
+                    ? `अकबर-बीरबल (${akbarBirbalCount})`
+                    : category === 'TenaliRama'
+                      ? `तेनालीराम (${tenaliRamaCount})`
+                      : category === 'Love'
+                        ? `लव स्टोरी (${loveCount})`
+                        : category === 'Blogger'
+                          ? `कहानी वाले बाबा (${bloggerCount})`
+                          : category === 'My Stories' && customCount > 0
+                            ? `${category} (${customCount})`
+                            : category;
               return (
                 <button
                   key={category}
@@ -296,16 +330,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   aria-selected={isActive}
                   onClick={() => {
                     setSelectedCategory(category);
-                    if (category === 'Panchatantra' && selectedLanguage === 'en') {
-                      setSelectedLanguage('all');
-                    }
-                    if (category === 'Blogger' && selectedLanguage === 'en') {
+                    if (
+                      (category === 'Panchatantra' ||
+                        category === 'AkbarBirbal' ||
+                        category === 'TenaliRama' ||
+                        category === 'Love' ||
+                        category === 'Blogger') &&
+                      selectedLanguage === 'en'
+                    ) {
                       setSelectedLanguage('all');
                     }
                     setVisibleCount(
                       category === 'Panchatantra'
                         ? Math.max(PAGE_SIZE, panchatantraStories.length)
-                        : PAGE_SIZE
+                        : category === 'Love'
+                          ? Math.max(PAGE_SIZE, loveCount)
+                          : PAGE_SIZE
                     );
                   }}
                   className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${

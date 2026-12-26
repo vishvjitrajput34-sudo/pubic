@@ -1,12 +1,15 @@
 import type {ShortTextItem} from './jokesData';
+import {EXTRA_SHAYARI} from './shayariExtra';
 
 export const SHAYARI_CATEGORIES = [
   'All',
+  'मोहब्बत',
   'ज़िंदगी',
   'प्रेरणा',
   'दोस्ती',
-  'मोहब्बत',
+  'दर्द व तन्हाई',
   'यादें',
+  'एटीट्यूड व स्वाभिमान',
   'खामोशी व रात',
 ] as const;
 
@@ -82,4 +85,5 @@ export const INITIAL_SHAYARI: ShortTextItem[] = [
   {id: 's58', category: 'खामोशी व रात', text: 'कुछ सवाल वक़्त के पास छोड़ देना अच्छा है,\nरात गुज़रते-गुज़रते मन खुद शांत हो जाता है।', author: 'गौरव मिश्र'},
   {id: 's59', category: 'खामोशी व रात', text: 'किताब बंद की और दीपक बुझाया धीरे से,\nबस एक मीठी उम्मीद पलकों पर सजी रह गई।', author: 'ज्योति नायर'},
   {id: 's60', category: 'खामोशी व रात', text: 'शुभरात्रि हर उस दिल को जो दिन भर मुस्कुराया,\nसपनों की दुनिया में फिर से सुकून की सुबह आए।', author: 'अनिल द्विवेदी'},
+  ...EXTRA_SHAYARI,
 ];
