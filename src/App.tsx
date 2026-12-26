@@ -88,6 +88,7 @@ export default function App() {
         '/src/assets/images/gita_manuscript_lotus_1798324891886.jpg',
         '/src/assets/images/bhakti_diya_temple_1798325654529.jpg',
         '/src/assets/images/bhakti_surya_navagraha_1798325656673.jpg',
+        '/src/assets/images/durga_saptashati_hero_1798326265247.jpg',
         ...[
           ...BUILT_IN_STORIES,
           ...PANCHATANTRA_STORIES,

@@ -23,9 +23,10 @@ import {
 } from '../data/stotraMantraData';
 import {ADSENSE_SLOTS} from '../lib/adsense';
 import {AdUnit} from './AdUnit';
+import {DurgaSaptashatiView} from './DurgaSaptashatiView';
 import {GitaView} from './GitaView';
 
-type BhaktiSubTab = 'gita' | 'chalisa' | 'stotra' | 'mantra';
+type BhaktiSubTab = 'gita' | 'saptashati' | 'chalisa' | 'stotra' | 'mantra';
 type MantraFilter = 'all' | 'avahan' | 'navagraha';
 type ReaderScale = 'sm' | 'md' | 'lg';
 
@@ -40,6 +41,7 @@ const SCALE_CLASSES: Record<ReaderScale, {verse: string; prose: string}> = {
 
 const SUB_TABS: Array<{id: BhaktiSubTab; label: string; count?: string}> = [
   {id: 'gita', label: 'गीता', count: '200'},
+  {id: 'saptashati', label: 'दुर्गा सप्तशती', count: '13'},
   {id: 'chalisa', label: 'चालीसा', count: '5'},
   {id: 'stotra', label: 'आदित्य स्तोत्र', count: '31'},
   {id: 'mantra', label: 'आवाहन व नवग्रह', count: '18'},
@@ -235,6 +237,9 @@ export const BhaktiView: React.FC = () => {
 
       {/* Section 1: Bhagavad Gita (200 Shlokas) */}
       {subTab === 'gita' && <GitaView />}
+
+      {/* Section 2: Shri Durga Saptashati Book + Aarti */}
+      {subTab === 'saptashati' && <DurgaSaptashatiView />}
 
       {/* Section 2: 5 Complete Hindi Chalisas with Avahan Mantras */}
       {subTab === 'chalisa' && (
