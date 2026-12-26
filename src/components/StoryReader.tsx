@@ -2,11 +2,13 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ArrowLeft,
   Bookmark,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   Pause,
   Play,
   RotateCcw,
+  ScrollText,
   SlidersHorizontal,
   Square,
   Volume2,
@@ -107,12 +109,16 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
   const [pageIndex, setPageIndex] = useState(() =>
     Math.max(0, Math.min(initialPage, maxPageIndex))
   );
+  const [viewMode, setViewMode] = useState<'page' | 'scroll'>(() =>
+    story.collection === 'blogger' ? 'scroll' : 'page'
+  );
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
   const [showSettings, setShowSettings] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
 
   const speechSupported =
     typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -128,8 +134,10 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
   // Reset when switching to another story (e.g. Next Story button)
   useEffect(() => {
     setPageIndex(Math.max(0, Math.min(initialPage, story.pages.length)));
+    setViewMode(story.collection === 'blogger' ? 'scroll' : 'page');
+    mainScrollRef.current?.scrollTo({top: 0});
     stopSpeech();
-  }, [story.id, initialPage, story.pages.length, stopSpeech]);
+  }, [story.id, story.collection, initialPage, story.pages.length, stopSpeech]);
 
   useEffect(() => {
     return () => stopSpeech();
@@ -184,6 +192,7 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
+    if (viewMode === 'scroll') return;
     if (touchStartX.current === null || touchStartY.current === null) return;
     const dx = e.changedTouches[0].clientX - touchStartX.current;
     const dy = e.changedTouches[0].clientY - touchStartY.current;
@@ -199,7 +208,16 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
   const toggleReadAloud = () => {
     if (!speechSupported) return;
     const current = story.pages[pageIndex];
-    if (!current) return;
+    const spokenText =
+      viewMode === 'scroll'
+        ? `${story.title}. ` +
+          story.pages
+            .map((p) => `${p.chapterTitle ? p.chapterTitle + '. ' : ''}${p.text}`)
+            .join('\n\n')
+        : current
+          ? `${current.chapterTitle ? current.chapterTitle + '. ' : ''}${current.text}`
+          : '';
+    if (!spokenText) return;
 
     if (isSpeaking && !isPaused) {
       window.speechSynthesis.pause();
@@ -215,9 +233,7 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
 
     window.speechSynthesis.cancel();
     const isHindi = story.language === 'hi';
-    const utterance = new SpeechSynthesisUtterance(
-      `${current.chapterTitle ? current.chapterTitle + '. ' : ''}${current.text}`
-    );
+    const utterance = new SpeechSynthesisUtterance(spokenText);
     utterance.lang = isHindi ? 'hi-IN' : 'en-US';
     const voices = window.speechSynthesis.getVoices();
     const preferredVoice = voices.find((v) =>
@@ -278,12 +294,37 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
             {story.title}
           </p>
           <p className={`text-[11px] tabular-nums ${theme.muted}`}>
-            {isEndPage ? 'Story complete' : `Page ${pageIndex + 1} of ${totalPages}`}
+            {viewMode === 'scroll'
+              ? story.language === 'hi'
+                ? `पूरी कहानी · ${story.readMinutes} मिनट`
+                : `Full story · ${story.readMinutes} min`
+              : isEndPage
+                ? 'Story complete'
+                : `Page ${pageIndex + 1} of ${totalPages}`}
           </p>
         </div>
 
         <div className="flex items-center gap-0.5 sm:gap-1">
-          {speechSupported && !isEndPage && (
+          {totalPages > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                stopSpeech();
+                setViewMode((m) => (m === 'scroll' ? 'page' : 'scroll'));
+                mainScrollRef.current?.scrollTo({top: 0});
+              }}
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl transition-colors hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              aria-label={viewMode === 'scroll' ? 'Switch to page view' : 'Read full story on one page'}
+              title={viewMode === 'scroll' ? 'Page view' : 'Full story'}
+            >
+              {viewMode === 'scroll' ? (
+                <BookOpen className="h-5 w-5" />
+              ) : (
+                <ScrollText className="h-5 w-5" />
+              )}
+            </button>
+          )}
+          {speechSupported && (viewMode === 'scroll' || !isEndPage) && (
             <button
               type="button"
               onClick={toggleReadAloud}
@@ -295,7 +336,7 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
                   ? 'Pause read aloud'
                   : isPaused
                     ? 'Resume read aloud'
-                    : 'Read page aloud'
+                    : 'Read story aloud'
               }
             >
               {isSpeaking && !isPaused ? (
@@ -330,8 +371,103 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
       </header>
 
       {/* Main Page Canvas */}
-      <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10">
-        {isEndPage ? (
+      <main
+        ref={mainScrollRef}
+        className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10"
+      >
+        {viewMode === 'scroll' ? (
+          <article className="mx-auto max-w-2xl space-y-8 pb-10">
+            <div className="space-y-5 text-center">
+              <div className="book-card-shadow mx-auto w-full max-w-xs overflow-hidden rounded-2xl">
+                <IllustratedScene
+                  src={story.coverUrl ?? story.pages[0]?.illustrationUrl}
+                  scenePreset={story.scenePreset ?? story.pages[0]?.scenePreset}
+                  alt={story.title}
+                  className="aspect-[3/4] w-full"
+                />
+              </div>
+              <div className="space-y-2">
+                <p className={`text-xs font-medium ${theme.muted}`}>
+                  {story.collection === 'panchatantra'
+                    ? 'पंचतंत्र कथा'
+                    : story.collection === 'blogger'
+                      ? story.language === 'hi'
+                        ? 'कहानी वाले बाबा'
+                        : 'Blog Story'
+                      : story.category}{' '}
+                  · {story.readMinutes} {story.language === 'hi' ? 'मिनट पढ़ें' : 'min read'}
+                </p>
+                <h1 className="font-display text-2xl font-semibold leading-snug sm:text-4xl">
+                  {story.title}
+                </h1>
+                <p className={`text-sm ${theme.muted}`}>
+                  {story.language === 'hi' ? `लेखक: ${story.author}` : `By ${story.author}`}
+                </p>
+              </div>
+            </div>
+
+            <div className={`border-t pt-6 space-y-6 ${theme.border}`}>
+              {story.pages.map((p, idx) => (
+                <section key={p.id} className="space-y-3">
+                  {p.chapterTitle && story.pages.length > 1 && idx > 0 && (
+                    <h2 className={`pt-4 font-display text-lg font-semibold ${theme.accent}`}>
+                      {p.chapterTitle}
+                    </h2>
+                  )}
+                  <p
+                    className={`whitespace-pre-line ${
+                      story.language === 'hi' ? 'storybook-prose-hi' : 'storybook-prose'
+                    } ${FONT_SIZE_CLASSES[settings.fontSize]}`}
+                  >
+                    {p.text}
+                  </p>
+                </section>
+              ))}
+            </div>
+
+            {story.moral && (
+              <aside className={`rounded-2xl border px-5 py-4 text-center sm:px-6 ${theme.moralBox}`}>
+                <p className={`text-xs font-semibold tracking-wide ${theme.accent}`}>
+                  {story.language === 'hi' ? 'मुख्य सीख' : 'Moral of the story'}
+                </p>
+                <p className="storybook-prose-hi mt-1.5 text-base font-medium leading-relaxed sm:text-lg">
+                  {story.moral}
+                </p>
+              </aside>
+            )}
+
+            <div className={`flex flex-wrap items-center justify-center gap-3 border-t pt-6 ${theme.border}`}>
+              <button
+                type="button"
+                onClick={() => mainScrollRef.current?.scrollTo({top: 0, behavior: 'smooth'})}
+                className={`inline-flex min-h-[46px] items-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer ${theme.border}`}
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>{story.language === 'hi' ? 'ऊपर जाएँ' : 'Back to Top'}</span>
+              </button>
+              {nextStory ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenStory(nextStory, 0)}
+                  className={`inline-flex min-h-[46px] items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold cursor-pointer ${theme.accentBtn}`}
+                >
+                  <span className="max-w-[220px] truncate">
+                    {story.language === 'hi' ? `अगली: ${nextStory.title}` : `Next: ${nextStory.title}`}
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className={`inline-flex min-h-[46px] items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold cursor-pointer ${theme.accentBtn}`}
+                >
+                  <span>Back to Shelf</span>
+                </button>
+              )}
+            </div>
+          </article>
+        ) : isEndPage ? (
           <div
             key="end-page"
             className={`${
@@ -439,7 +575,11 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
                   <span className={`text-xs font-medium tabular-nums ${theme.muted}`}>
                     {story.collection === 'panchatantra'
                       ? `अध्याय ${pageIndex + 1} · पंचतंत्र`
-                      : `Chapter ${pageIndex + 1} · ${story.category}`}
+                      : story.collection === 'blogger'
+                        ? story.language === 'hi'
+                          ? `अध्याय ${pageIndex + 1} · कहानी वाले बाबा`
+                          : `Chapter ${pageIndex + 1} · Blog`
+                        : `Chapter ${pageIndex + 1} · ${story.category}`}
                   </span>
                   <button
                     type="button"
@@ -511,55 +651,57 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
         )}
       </main>
 
-      {/* Bottom Scrubber & Turn Controls */}
-      <footer
-        className={`pb-safe shrink-0 border-t px-4 py-3 backdrop-blur-md sm:px-6 ${theme.bar}`}
-      >
-        <div className="mx-auto flex max-w-5xl items-center gap-3 sm:gap-5">
-          <button
-            type="button"
-            disabled={pageIndex === 0}
-            onClick={() => goToPage(pageIndex - 1)}
-            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-xl border px-3 text-sm font-medium transition-colors disabled:opacity-35 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer disabled:cursor-not-allowed ${theme.border}`}
-            aria-label="Previous page"
-          >
-            <ChevronLeft className="h-5 w-5" />
-            <span className="hidden sm:inline">Previous</span>
-          </button>
+      {/* Bottom Scrubber & Turn Controls (Page view only) */}
+      {viewMode === 'page' && (
+        <footer
+          className={`pb-safe shrink-0 border-t px-4 py-3 backdrop-blur-md sm:px-6 ${theme.bar}`}
+        >
+          <div className="mx-auto flex max-w-5xl items-center gap-3 sm:gap-5">
+            <button
+              type="button"
+              disabled={pageIndex === 0}
+              onClick={() => goToPage(pageIndex - 1)}
+              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-xl border px-3 text-sm font-medium transition-colors disabled:opacity-35 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer disabled:cursor-not-allowed ${theme.border}`}
+              aria-label="Previous page"
+            >
+              <ChevronLeft className="h-5 w-5" />
+              <span className="hidden sm:inline">Previous</span>
+            </button>
 
-          <div className="flex flex-1 flex-col gap-1.5">
-            <div className="flex items-center justify-between text-[11px] tabular-nums">
-              <span className={theme.muted}>
-                {isEndPage ? 'Completed' : `Page ${pageIndex + 1} / ${totalPages}`}
-              </span>
-              <span className={theme.muted}>{pageProgressPct}%</span>
+            <div className="flex flex-1 flex-col gap-1.5">
+              <div className="flex items-center justify-between text-[11px] tabular-nums">
+                <span className={theme.muted}>
+                  {isEndPage ? 'Completed' : `Page ${pageIndex + 1} / ${totalPages}`}
+                </span>
+                <span className={theme.muted}>{pageProgressPct}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={totalPages}
+                step={1}
+                value={pageIndex}
+                onChange={(e) => goToPage(Number(e.target.value))}
+                aria-label="Jump to story page"
+                className="h-2 w-full cursor-pointer accent-[#1A4A43] dark:accent-[#E2B459]"
+              />
             </div>
-            <input
-              type="range"
-              min={0}
-              max={totalPages}
-              step={1}
-              value={pageIndex}
-              onChange={(e) => goToPage(Number(e.target.value))}
-              aria-label="Jump to story page"
-              className="h-2 w-full cursor-pointer accent-[#1A4A43] dark:accent-[#E2B459]"
-            />
-          </div>
 
-          <button
-            type="button"
-            disabled={pageIndex >= maxPageIndex}
-            onClick={() => goToPage(pageIndex + 1)}
-            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold transition-colors disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed ${theme.accentBtn}`}
-            aria-label={pageIndex === totalPages - 1 ? 'Finish story' : 'Next page'}
-          >
-            <span className="hidden sm:inline">
-              {pageIndex === totalPages - 1 ? 'Finish' : 'Next'}
-            </span>
-            <ChevronRight className="h-5 w-5" />
-          </button>
-        </div>
-      </footer>
+            <button
+              type="button"
+              disabled={pageIndex >= maxPageIndex}
+              onClick={() => goToPage(pageIndex + 1)}
+              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold transition-colors disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed ${theme.accentBtn}`}
+              aria-label={pageIndex === totalPages - 1 ? 'Finish story' : 'Next page'}
+            >
+              <span className="hidden sm:inline">
+                {pageIndex === totalPages - 1 ? 'Finish' : 'Next'}
+              </span>
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+        </footer>
+      )}
 
       {/* Reading Preferences Bottom Sheet */}
       {showSettings && (

@@ -16,7 +16,7 @@ export type SvgSceneId =
 
 export type ReaderTheme = 'paper' | 'sepia' | 'night';
 export type ReaderFontSize = 'sm' | 'md' | 'lg' | 'xl';
-export type NavTab = 'library' | 'shayari' | 'create' | 'bookmarks' | 'offline';
+export type NavTab = 'library' | 'shayari' | 'create' | 'bookmarks';
 
 export interface StoryPage {
   id: string;
@@ -35,7 +35,7 @@ export interface Story {
   title: string;
   author: string;
   category: Exclude<StoryCategory, 'My Stories'>;
-  collection?: 'panchatantra';
+  collection?: 'panchatantra' | 'blogger';
   language?: StoryLanguage;
   moral?: string;
   moralShort?: string;

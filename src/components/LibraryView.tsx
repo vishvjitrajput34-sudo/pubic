@@ -24,11 +24,12 @@ interface LibraryViewProps {
   onDeleteStory: (storyId: string) => void;
 }
 
-type CategoryFilter = 'All' | 'Panchatantra' | StoryCategory;
+type CategoryFilter = 'All' | 'Panchatantra' | 'Blogger' | StoryCategory;
 
 const CATEGORIES: CategoryFilter[] = [
   'All',
   'Panchatantra',
+  'Blogger',
   'Bedtime',
   'Folklore',
   'Adventure',
@@ -67,6 +68,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     () => stories.filter((s) => s.collection === 'panchatantra'),
     [stories]
   );
+  const bloggerCount = useMemo(
+    () => stories.filter((s) => s.collection === 'blogger').length,
+    [stories]
+  );
 
   const featuredStory = useMemo(() => {
     const inProgress = stories
@@ -93,9 +98,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           ? true
           : selectedCategory === 'Panchatantra'
             ? story.collection === 'panchatantra'
-            : selectedCategory === 'My Stories'
-              ? Boolean(story.isCustom)
-              : story.category === selectedCategory;
+            : selectedCategory === 'Blogger'
+              ? story.collection === 'blogger'
+              : selectedCategory === 'My Stories'
+                ? Boolean(story.isCustom)
+                : story.category === selectedCategory;
 
       if (!matchesCategory) return false;
       if (!q) return true;
@@ -143,7 +150,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <p className="text-xs font-medium text-[#55635F] dark:text-[#9EB0AA]">
                   {featuredProgress && !featuredProgress.completed && featuredProgress.currentPage > 0
                     ? `Continue reading · Page ${featuredProgress.currentPage + 1} of ${featuredStory.pages.length}`
-                    : `Featured edition · ${featuredStory.category} · Saved offline`}
+                    : `Featured edition · ${featuredStory.category}`}
                 </p>
 
                 <h1 className="text-[clamp(1.9rem,3.6vw,3rem)] font-semibold leading-[1.12] tracking-tight text-[#17211F] dark:text-[#F0ECE2]">
@@ -276,9 +283,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               const label =
                 category === 'Panchatantra'
                   ? `पंचतंत्र (${panchatantraStories.length})`
-                  : category === 'My Stories' && customCount > 0
-                    ? `${category} (${customCount})`
-                    : category;
+                  : category === 'Blogger'
+                    ? `कहानी वाले बाबा (${bloggerCount})`
+                    : category === 'My Stories' && customCount > 0
+                      ? `${category} (${customCount})`
+                      : category;
               return (
                 <button
                   key={category}
@@ -288,6 +297,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   onClick={() => {
                     setSelectedCategory(category);
                     if (category === 'Panchatantra' && selectedLanguage === 'en') {
+                      setSelectedLanguage('all');
+                    }
+                    if (category === 'Blogger' && selectedLanguage === 'en') {
                       setSelectedLanguage('all');
                     }
                     setVisibleCount(

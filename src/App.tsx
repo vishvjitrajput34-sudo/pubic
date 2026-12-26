@@ -2,13 +2,12 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   Bookmark,
   BookOpen,
-  CloudOff,
   Feather,
-  HardDriveDownload,
   Moon,
   Plus,
   Sun,
 } from 'lucide-react';
+import {BLOGGER_STORIES} from './data/bloggerStories';
 import {BUILT_IN_STORIES} from './data/builtInStories';
 import {HINDI_STORIES} from './data/hindiStories';
 import {HINDI_STORIES_EXTRA} from './data/hindiStoriesExtra';
@@ -17,10 +16,8 @@ import {AboutDeveloperModal} from './components/AboutDeveloper';
 import {BookmarksView} from './components/BookmarksView';
 import {JokesShayariView} from './components/JokesShayariView';
 import {LibraryView} from './components/LibraryView';
-import {OfflineHubView} from './components/OfflineHubView';
 import {StoryCreator} from './components/StoryCreator';
 import {StoryReader} from './components/StoryReader';
-import {useOnlineStatus} from './hooks/useOnlineStatus';
 import {
   deleteCustomStory,
   loadBookmarkedIds,
@@ -30,7 +27,6 @@ import {
   loadReaderSettings,
   loadSavedPassages,
   saveBookmarkedIds,
-  saveCustomStoriesBulk,
   saveCustomStory,
   saveDarkMode,
   saveProgressMap,
@@ -39,7 +35,6 @@ import {
   warmOfflineIllustrations,
 } from './lib/storage';
 import type {
-  BackupPayload,
   NavTab,
   ReaderSettings,
   ReadingProgress,
@@ -48,7 +43,6 @@ import type {
 } from './types';
 
 export default function App() {
-  const isOnline = useOnlineStatus();
   const [activeTab, setActiveTab] = useState<NavTab>('library');
   const [customStories, setCustomStories] = useState<Story[]>([]);
   const [progressMap, setProgressMap] = useState<Record<string, ReadingProgress>>(() =>
@@ -102,6 +96,7 @@ export default function App() {
     () => [
       ...customStories,
       ...PANCHATANTRA_STORIES,
+      ...BLOGGER_STORIES,
       ...HINDI_STORIES,
       ...HINDI_STORIES_EXTRA,
       ...BUILT_IN_STORIES,
@@ -187,13 +182,6 @@ export default function App() {
     setToast(`“${story.title}” saved for offline reading.`);
   }, []);
 
-  const handleBulkImportStories = useCallback(async (imported: Story[]) => {
-    await saveCustomStoriesBulk(imported);
-    const updated = await loadCustomStories();
-    setCustomStories(updated);
-    setToast(`Added ${imported.length} stories to your library.`);
-  }, []);
-
   const handleDeleteCustomStory = useCallback(async (storyId: string) => {
     await deleteCustomStory(storyId);
     const updated = await loadCustomStories();
@@ -217,37 +205,6 @@ export default function App() {
     setToast('Story removed from this device.');
   }, []);
 
-  const handleImportBackup = useCallback(async (payload: BackupPayload) => {
-    await saveCustomStoriesBulk(payload.customStories.map((s) => ({...s, isCustom: true})));
-    const updatedStories = await loadCustomStories();
-    setCustomStories(updatedStories);
-
-    setProgressMap((prev) => {
-      const merged = {...prev, ...payload.progress};
-      saveProgressMap(merged);
-      return merged;
-    });
-
-    setBookmarkedIds((prev) => {
-      const merged = Array.from(new Set([...payload.bookmarkedIds, ...prev]));
-      saveBookmarkedIds(merged);
-      return merged;
-    });
-
-    setSavedPassages((prev) => {
-      const existingIds = new Set(prev.map((p) => p.id));
-      const merged = [
-        ...payload.savedPassages.filter((p) => !existingIds.has(p.id)),
-        ...prev,
-      ];
-      saveSavedPassages(merged);
-      return merged;
-    });
-
-    setReaderSettings(payload.readerSettings);
-    saveReaderSettings(payload.readerSettings);
-  }, []);
-
   const nextStoryAfterActive = useMemo(() => {
     if (!activeStory) return undefined;
     const idx = allStories.findIndex((s) => s.id === activeStory.story.id);
@@ -260,7 +217,6 @@ export default function App() {
     {id: 'shayari', label: 'Shayari', icon: Feather},
     {id: 'create', label: 'Create', icon: Plus},
     {id: 'bookmarks', label: 'Bookmarks', icon: Bookmark},
-    {id: 'offline', label: 'Offline', icon: HardDriveDownload},
   ];
 
   return (
@@ -381,19 +337,6 @@ export default function App() {
             onRemovePassage={handleRemovePassage}
           />
         )}
-
-        {activeTab === 'offline' && (
-          <OfflineHubView
-            allStories={allStories}
-            customStories={customStories}
-            progressMap={progressMap}
-            bookmarkedIds={bookmarkedIds}
-            savedPassages={savedPassages}
-            readerSettings={readerSettings}
-            onImportBackup={handleImportBackup}
-            onBulkImportStories={handleBulkImportStories}
-          />
-        )}
       </main>
 
       {/* Clean Footer Credit */}
@@ -422,7 +365,7 @@ export default function App() {
           className="pb-safe fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2DCD0] bg-[#F6F4EF]/94 backdrop-blur-md md:hidden dark:border-[#22302C] dark:bg-[#101615]/94"
           aria-label="Mobile navigation"
         >
-          <div className="grid h-[60px] grid-cols-5 items-center">
+          <div className="grid h-[60px] grid-cols-4 items-center">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -449,14 +392,6 @@ export default function App() {
             })}
           </div>
         </nav>
-      )}
-
-      {/* Offline Connectivity Banner (only appears when disconnected) */}
-      {!isOnline && !activeStory && (
-        <div className="fixed bottom-20 left-4 z-40 flex items-center gap-2 rounded-xl bg-[#1A4A43] px-3.5 py-2 text-xs font-medium text-[#F6F4EF] shadow-lg md:bottom-5 dark:bg-[#E2B459] dark:text-[#101615]">
-          <CloudOff className="h-4 w-4 shrink-0" />
-          <span>Offline mode — Reading saved stories</span>
-        </div>
       )}
 
       {/* Quiet Toast Feedback */}

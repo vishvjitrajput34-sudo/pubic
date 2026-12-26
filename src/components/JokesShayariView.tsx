@@ -1,4 +1,4 @@
-import React, {useCallback, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useMemo, useState} from 'react';
 import {
   Check,
   Copy,
@@ -8,7 +8,6 @@ import {
   Share2,
   Shuffle,
   Trash2,
-  Upload,
   Volume2,
   X,
 } from 'lucide-react';
@@ -17,7 +16,6 @@ import {INITIAL_SHAYARI, SHAYARI_CATEGORIES} from '../data/shayariData';
 import {
   loadShortFavorites,
   loadShortList,
-  parseBulkShortItemsFile,
   saveShortFavorites,
   saveShortList,
 } from '../lib/storage';
@@ -47,7 +45,6 @@ export const JokesShayariView: React.FC = () => {
   const [newCategory, setNewCategory] = useState<string>('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const bulkInputRef = useRef<HTMLInputElement | null>(null);
 
   const isShayari = mode === 'shayari';
   const categories = isShayari ? SHAYARI_CATEGORIES : JOKE_CATEGORIES;
@@ -205,30 +202,6 @@ export const JokesShayariView: React.FC = () => {
       const next = customJokes.filter((x) => x.id !== id);
       setCustomJokes(next);
       saveShortList('jokes', next);
-    }
-  };
-
-  const handleBulkImport = async (file: File | undefined) => {
-    if (!file) return;
-    setErrorMsg(null);
-    setFeedback(null);
-    try {
-      const fallbackCat = isShayari ? SHAYARI_CATEGORIES[1] : JOKE_CATEGORIES[1];
-      const imported = await parseBulkShortItemsFile(file, fallbackCat);
-      if (isShayari) {
-        const next = [...imported, ...customShayari];
-        setCustomShayari(next);
-        saveShortList('shayari', next);
-      } else {
-        const next = [...imported, ...customJokes];
-        setCustomJokes(next);
-        saveShortList('jokes', next);
-      }
-      setFeedback(
-        `Imported ${imported.length} ${isShayari ? 'shayari' : 'jokes'} successfully.`
-      );
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to import file.');
     }
   };
 
@@ -390,25 +363,6 @@ export const JokesShayariView: React.FC = () => {
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add {isShayari ? 'Shayari' : 'Joke'}</span>
-            </button>
-
-            <input
-              ref={bulkInputRef}
-              type="file"
-              accept=".json,.txt,application/json,text/plain"
-              className="hidden"
-              onChange={(e) => {
-                void handleBulkImport(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => bulkInputRef.current?.click()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D7D1C5] bg-white px-3.5 text-xs font-medium text-[#17211F] hover:bg-[#ECE8DF] dark:border-[#2C3A36] dark:bg-[#18211F] dark:text-[#EAE6DC] cursor-pointer"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Bulk Import</span>
             </button>
           </div>
         </div>
