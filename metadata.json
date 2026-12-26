@@ -1,0 +1,6 @@
+{
+  "name": "Lanternleaf",
+  "description": "An offline illustrated storybook library with custom artwork, bedtime tales, and a built-in story creator designed for Android reading anywhere without internet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
