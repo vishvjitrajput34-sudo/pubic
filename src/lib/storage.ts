@@ -575,6 +575,7 @@ const SHORT_KEYS = {
   shayari: 'lanternleaf:customShayari:v1',
   favJokes: 'lanternleaf:favJokes:v1',
   favShayari: 'lanternleaf:favShayari:v1',
+  favGita: 'lanternleaf:favGita:v1',
 };
 
 export interface StoredShortItem {
@@ -602,7 +603,7 @@ export function saveShortList(key: 'jokes' | 'shayari', items: StoredShortItem[]
   }
 }
 
-export function loadShortFavorites(key: 'favJokes' | 'favShayari'): string[] {
+export function loadShortFavorites(key: 'favJokes' | 'favShayari' | 'favGita'): string[] {
   try {
     const raw = localStorage.getItem(SHORT_KEYS[key]);
     return raw ? (JSON.parse(raw) as string[]) : [];
@@ -611,7 +612,7 @@ export function loadShortFavorites(key: 'favJokes' | 'favShayari'): string[] {
   }
 }
 
-export function saveShortFavorites(key: 'favJokes' | 'favShayari', ids: string[]): void {
+export function saveShortFavorites(key: 'favJokes' | 'favShayari' | 'favGita', ids: string[]): void {
   try {
     localStorage.setItem(SHORT_KEYS[key], JSON.stringify(ids));
   } catch {

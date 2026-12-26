@@ -5,6 +5,7 @@ import {
   Feather,
   Moon,
   Plus,
+  ScrollText,
   Sun,
 } from 'lucide-react';
 import {AKBAR_BIRBAL_STORIES} from './data/akbarBirbalStories';
@@ -18,6 +19,7 @@ import {MOTIVATIONAL_POEMS} from './data/poemsStories';
 import {TENALI_RAMA_STORIES} from './data/tenaliRamaStories';
 import {AboutDeveloperModal} from './components/AboutDeveloper';
 import {BookmarksView} from './components/BookmarksView';
+import {BhaktiView} from './components/BhaktiView';
 import {JokesShayariView} from './components/JokesShayariView';
 import {LibraryView} from './components/LibraryView';
 import {PrivacyPolicyModal} from './components/PrivacyPolicyModal';
@@ -81,8 +83,12 @@ export default function App() {
     void loadCustomStories().then((loaded) => setCustomStories(loaded));
 
     const bundledUrls = Array.from(
-      new Set(
-        [
+      new Set([
+        '/src/assets/images/gita_sunrise_hero_1798324890245.jpg',
+        '/src/assets/images/gita_manuscript_lotus_1798324891886.jpg',
+        '/src/assets/images/bhakti_diya_temple_1798325654529.jpg',
+        '/src/assets/images/bhakti_surya_navagraha_1798325656673.jpg',
+        ...[
           ...BUILT_IN_STORIES,
           ...PANCHATANTRA_STORIES,
           ...AKBAR_BIRBAL_STORIES,
@@ -91,8 +97,8 @@ export default function App() {
           ...LOVE_STORIES,
         ]
           .map((s) => s.coverUrl)
-          .filter((u): u is string => Boolean(u))
-      )
+          .filter((u): u is string => Boolean(u)),
+      ])
     );
     if (navigator.onLine) {
       void warmOfflineIllustrations(bundledUrls);
@@ -233,6 +239,7 @@ export default function App() {
 
   const navItems: Array<{id: NavTab; label: string; icon: React.ComponentType<{className?: string}>}> = [
     {id: 'library', label: 'Library', icon: BookOpen},
+    {id: 'bhakti', label: 'Bhakti', icon: ScrollText},
     {id: 'shayari', label: 'Shayari', icon: Feather},
     {id: 'create', label: 'Create', icon: Plus},
     {id: 'bookmarks', label: 'Bookmarks', icon: Bookmark},
@@ -332,6 +339,8 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'bhakti' && <BhaktiView />}
+
         {activeTab === 'shayari' && <JokesShayariView />}
 
         {activeTab === 'create' && (
@@ -393,7 +402,7 @@ export default function App() {
           className="pb-safe fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2DCD0] bg-[#F6F4EF]/94 backdrop-blur-md md:hidden dark:border-[#22302C] dark:bg-[#101615]/94"
           aria-label="Mobile navigation"
         >
-          <div className="grid h-[60px] grid-cols-4 items-center">
+          <div className="grid h-[60px] grid-cols-5 items-center">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
