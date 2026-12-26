@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import type {ReadingProgress, Story, StoryCategory} from '../types';
+import {ADSENSE_SLOTS} from '../lib/adsense';
+import {AdUnit} from './AdUnit';
 import {IllustratedScene} from './IllustratedScene';
 import {PWAInstallButton} from './PWAInstallButton';
 
@@ -669,6 +671,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         )}
       </section>
+
+      <AdUnit slot={ADSENSE_SLOTS.library} />
 
       {/* Delete Confirmation Modal */}
       {storyPendingDelete && (

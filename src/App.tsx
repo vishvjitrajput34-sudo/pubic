@@ -20,8 +20,10 @@ import {AboutDeveloperModal} from './components/AboutDeveloper';
 import {BookmarksView} from './components/BookmarksView';
 import {JokesShayariView} from './components/JokesShayariView';
 import {LibraryView} from './components/LibraryView';
+import {PrivacyPolicyModal} from './components/PrivacyPolicyModal';
 import {StoryCreator} from './components/StoryCreator';
 import {StoryReader} from './components/StoryReader';
+import {loadAdSenseScript} from './lib/adsense';
 import {
   deleteCustomStory,
   loadBookmarkedIds,
@@ -65,6 +67,7 @@ export default function App() {
   );
   const [editingStory, setEditingStory] = useState<Story | null>(null);
   const [showDeveloperModal, setShowDeveloperModal] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // Sync Tailwind dark variant class on <html>
@@ -93,6 +96,7 @@ export default function App() {
     );
     if (navigator.onLine) {
       void warmOfflineIllustrations(bundledUrls);
+      void loadAdSenseScript();
     }
   }, []);
 
@@ -364,13 +368,22 @@ export default function App() {
             </span>{' '}
             · Khagaria, Bihar, India
           </p>
-          <button
-            type="button"
-            onClick={() => setShowDeveloperModal(true)}
-            className="min-h-[36px] shrink-0 whitespace-nowrap font-medium text-[#1A4A43] underline-offset-4 hover:underline dark:text-[#E2B459] cursor-pointer"
-          >
-            About Developer
-          </button>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setShowPrivacyModal(true)}
+              className="min-h-[36px] shrink-0 whitespace-nowrap font-medium text-[#55635F] underline-offset-4 hover:text-[#1A4A43] hover:underline dark:text-[#9EB0AA] dark:hover:text-[#E2B459] cursor-pointer"
+            >
+              Privacy Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDeveloperModal(true)}
+              className="min-h-[36px] shrink-0 whitespace-nowrap font-medium text-[#1A4A43] underline-offset-4 hover:underline dark:text-[#E2B459] cursor-pointer"
+            >
+              About Developer
+            </button>
+          </div>
         </div>
       </footer>
 
@@ -447,6 +460,11 @@ export default function App() {
           totalStories={allStories.length}
           onClose={() => setShowDeveloperModal(false)}
         />
+      )}
+
+      {/* Privacy Policy Modal */}
+      {showPrivacyModal && (
+        <PrivacyPolicyModal onClose={() => setShowPrivacyModal(false)} />
       )}
     </div>
   );

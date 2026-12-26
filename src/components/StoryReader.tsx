@@ -21,6 +21,8 @@ import type {
   SavedPassage,
   Story,
 } from '../types';
+import {ADSENSE_SLOTS} from '../lib/adsense';
+import {AdUnit} from './AdUnit';
 import {IllustratedScene} from './IllustratedScene';
 
 interface StoryReaderProps {
@@ -492,6 +494,8 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
                 </button>
               )}
             </div>
+
+            <AdUnit slot={ADSENSE_SLOTS.reader} className="mt-4" />
           </article>
         ) : isEndPage ? (
           <div
@@ -566,6 +570,8 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
                 </button>
               )}
             </div>
+
+            <AdUnit slot={ADSENSE_SLOTS.reader} className="mt-8" />
           </div>
         ) : (
           currentPage && (

@@ -13,12 +13,14 @@ import {
 } from 'lucide-react';
 import {INITIAL_JOKES, JOKE_CATEGORIES, type ShortTextItem} from '../data/jokesData';
 import {INITIAL_SHAYARI, SHAYARI_CATEGORIES} from '../data/shayariData';
+import {ADSENSE_SLOTS} from '../lib/adsense';
 import {
   loadShortFavorites,
   loadShortList,
   saveShortFavorites,
   saveShortList,
 } from '../lib/storage';
+import {AdUnit} from './AdUnit';
 
 type SubMode = 'shayari' | 'jokes';
 const PAGE_SIZE = 12;
@@ -574,6 +576,8 @@ export const JokesShayariView: React.FC = () => {
           )}
         </div>
       )}
+
+      <AdUnit slot={ADSENSE_SLOTS.shayari} />
     </div>
   );
 };
