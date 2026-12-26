@@ -113,7 +113,8 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
     story.collection === 'blogger' ||
     story.collection === 'love' ||
     story.collection === 'akbar-birbal' ||
-    story.collection === 'tenali-rama'
+    story.collection === 'tenali-rama' ||
+    story.collection === 'poems'
       ? 'scroll'
       : 'page'
   );
@@ -143,7 +144,8 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
       story.collection === 'blogger' ||
         story.collection === 'love' ||
         story.collection === 'akbar-birbal' ||
-        story.collection === 'tenali-rama'
+        story.collection === 'tenali-rama' ||
+        story.collection === 'poems'
         ? 'scroll'
         : 'page'
     );
@@ -406,13 +408,15 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
                       ? 'अकबर-बीरबल कथा'
                       : story.collection === 'tenali-rama'
                         ? 'तेनालीराम कथा'
-                        : story.collection === 'love'
-                          ? 'प्रेम कथा'
-                          : story.collection === 'blogger'
-                            ? story.language === 'hi'
-                              ? 'कहानी वाले बाबा'
-                              : 'Blog Story'
-                            : story.category}{' '}
+                        : story.collection === 'poems'
+                          ? 'प्रेरणादायक कविता'
+                          : story.collection === 'love'
+                            ? 'प्रेम कथा'
+                            : story.collection === 'blogger'
+                              ? story.language === 'hi'
+                                ? 'कहानी वाले बाबा'
+                                : 'Blog Story'
+                              : story.category}{' '}
                   · {story.readMinutes} {story.language === 'hi' ? 'मिनट पढ़ें' : 'min read'}
                 </p>
                 <h1 className="font-display text-2xl font-semibold leading-snug sm:text-4xl">
@@ -446,7 +450,11 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
             {story.moral && (
               <aside className={`rounded-2xl border px-5 py-4 text-center sm:px-6 ${theme.moralBox}`}>
                 <p className={`text-xs font-semibold tracking-wide ${theme.accent}`}>
-                  {story.language === 'hi' ? 'मुख्य सीख' : 'Moral of the story'}
+                  {story.collection === 'poems'
+                    ? 'मूल संदेश'
+                    : story.language === 'hi'
+                      ? 'मुख्य सीख'
+                      : 'Moral of the story'}
                 </p>
                 <p className="storybook-prose-hi mt-1.5 text-base font-medium leading-relaxed sm:text-lg">
                   {story.moral}
@@ -518,7 +526,11 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
                 className={`mt-6 w-full max-w-lg rounded-2xl border px-5 py-4 text-center sm:px-6 ${theme.moralBox}`}
               >
                 <p className={`text-xs font-semibold tracking-wide ${theme.accent}`}>
-                  {story.language === 'hi' ? 'मुख्य सीख' : 'Moral of the story'}
+                  {story.collection === 'poems'
+                    ? 'मूल संदेश'
+                    : story.language === 'hi'
+                      ? 'मुख्य सीख'
+                      : 'Moral of the story'}
                 </p>
                 <p className="storybook-prose-hi mt-1.5 text-base font-medium leading-relaxed sm:text-lg">
                   {story.moral}
@@ -597,13 +609,15 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
                         ? `अध्याय ${pageIndex + 1} · अकबर-बीरबल`
                         : story.collection === 'tenali-rama'
                           ? `अध्याय ${pageIndex + 1} · तेनालीराम`
-                          : story.collection === 'love'
-                            ? `अध्याय ${pageIndex + 1} · प्रेम कथा`
-                            : story.collection === 'blogger'
-                              ? story.language === 'hi'
-                                ? `अध्याय ${pageIndex + 1} · कहानी वाले बाबा`
-                                : `Chapter ${pageIndex + 1} · Blog`
-                              : `Chapter ${pageIndex + 1} · ${story.category}`}
+                          : story.collection === 'poems'
+                            ? `कविता · प्रेरणादायक काव्य`
+                            : story.collection === 'love'
+                              ? `अध्याय ${pageIndex + 1} · प्रेम कथा`
+                              : story.collection === 'blogger'
+                                ? story.language === 'hi'
+                                  ? `अध्याय ${pageIndex + 1} · कहानी वाले बाबा`
+                                  : `Chapter ${pageIndex + 1} · Blog`
+                                : `Chapter ${pageIndex + 1} · ${story.category}`}
                   </span>
                   <button
                     type="button"

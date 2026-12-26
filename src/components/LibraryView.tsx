@@ -29,6 +29,7 @@ type CategoryFilter =
   | 'Panchatantra'
   | 'AkbarBirbal'
   | 'TenaliRama'
+  | 'Poems'
   | 'Love'
   | 'Blogger'
   | StoryCategory;
@@ -38,6 +39,7 @@ const CATEGORIES: CategoryFilter[] = [
   'Panchatantra',
   'AkbarBirbal',
   'TenaliRama',
+  'Poems',
   'Love',
   'Blogger',
   'Bedtime',
@@ -86,6 +88,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     () => stories.filter((s) => s.collection === 'tenali-rama').length,
     [stories]
   );
+  const poemsCount = useMemo(
+    () => stories.filter((s) => s.collection === 'poems').length,
+    [stories]
+  );
   const loveCount = useMemo(
     () => stories.filter((s) => s.collection === 'love').length,
     [stories]
@@ -124,13 +130,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               ? story.collection === 'akbar-birbal'
               : selectedCategory === 'TenaliRama'
                 ? story.collection === 'tenali-rama'
-                : selectedCategory === 'Love'
-                  ? story.collection === 'love'
-                  : selectedCategory === 'Blogger'
-                    ? story.collection === 'blogger'
-                    : selectedCategory === 'My Stories'
-                      ? Boolean(story.isCustom)
-                      : story.category === selectedCategory;
+                : selectedCategory === 'Poems'
+                  ? story.collection === 'poems'
+                  : selectedCategory === 'Love'
+                    ? story.collection === 'love'
+                    : selectedCategory === 'Blogger'
+                      ? story.collection === 'blogger'
+                      : selectedCategory === 'My Stories'
+                        ? Boolean(story.isCustom)
+                        : story.category === selectedCategory;
 
       if (!matchesCategory) return false;
       if (!q) return true;
@@ -315,13 +323,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     ? `अकबर-बीरबल (${akbarBirbalCount})`
                     : category === 'TenaliRama'
                       ? `तेनालीराम (${tenaliRamaCount})`
-                      : category === 'Love'
-                        ? `लव स्टोरी (${loveCount})`
-                        : category === 'Blogger'
-                          ? `कहानी वाले बाबा (${bloggerCount})`
-                          : category === 'My Stories' && customCount > 0
-                            ? `${category} (${customCount})`
-                            : category;
+                      : category === 'Poems'
+                        ? `कविताएँ (${poemsCount})`
+                        : category === 'Love'
+                          ? `लव स्टोरी (${loveCount})`
+                          : category === 'Blogger'
+                            ? `कहानी वाले बाबा (${bloggerCount})`
+                            : category === 'My Stories' && customCount > 0
+                              ? `${category} (${customCount})`
+                              : category;
               return (
                 <button
                   key={category}
@@ -334,6 +344,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       (category === 'Panchatantra' ||
                         category === 'AkbarBirbal' ||
                         category === 'TenaliRama' ||
+                        category === 'Poems' ||
                         category === 'Love' ||
                         category === 'Blogger') &&
                       selectedLanguage === 'en'
@@ -390,6 +401,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             ))}
           </div>
         </div>
+
+        {selectedCategory === 'Poems' && (
+          <p className="rounded-2xl border border-[#E2DCD0] bg-white/75 px-4 py-3 text-xs leading-relaxed text-[#4B5955] dark:border-[#24322E] dark:bg-[#18211F]/80 dark:text-[#A9B7B2]">
+            इस संग्रह में सार्वजनिक डोमेन के अमर दोहे (कबीर, रहीम, तुलसीदास, वृंद, गिरिधर, भारतेंदु) एवं रामधारी सिंह ‘दिनकर’, हरिवंश राय बच्चन, निराला, मैथिलीशरण गुप्त, सुभद्रा कुमारी चौहान, अटल बिहारी वाजपेयी व अन्य प्रमुख कवियों की प्रेरणा व शैली से रचित 100 उत्साहवर्धक कविताएँ शामिल हैं।
+          </p>
+        )}
 
         {/* Shelf Grid */}
         {filteredStories.length === 0 ? (

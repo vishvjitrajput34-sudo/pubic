@@ -14,6 +14,7 @@ import {HINDI_STORIES} from './data/hindiStories';
 import {HINDI_STORIES_EXTRA} from './data/hindiStoriesExtra';
 import {LOVE_STORIES} from './data/loveStories';
 import {PANCHATANTRA_STORIES} from './data/panchatantraStories';
+import {MOTIVATIONAL_POEMS} from './data/poemsStories';
 import {TENALI_RAMA_STORIES} from './data/tenaliRamaStories';
 import {AboutDeveloperModal} from './components/AboutDeveloper';
 import {BookmarksView} from './components/BookmarksView';
@@ -83,6 +84,7 @@ export default function App() {
           ...PANCHATANTRA_STORIES,
           ...AKBAR_BIRBAL_STORIES,
           ...TENALI_RAMA_STORIES,
+          ...MOTIVATIONAL_POEMS,
           ...LOVE_STORIES,
         ]
           .map((s) => s.coverUrl)
@@ -107,6 +109,7 @@ export default function App() {
       ...PANCHATANTRA_STORIES,
       ...AKBAR_BIRBAL_STORIES,
       ...TENALI_RAMA_STORIES,
+      ...MOTIVATIONAL_POEMS,
       ...LOVE_STORIES,
       ...BLOGGER_STORIES,
       ...HINDI_STORIES,
