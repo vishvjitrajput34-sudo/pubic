@@ -1,11 +1,10 @@
 import React from 'react';
-import type {PlanetPosition} from '../lib/kundli';
 
 interface KundliChartSvgProps {
   title: string;
   subtitle?: string;
   baseRashiIndex: number; // Lagna index for Lagna chart, Moon Rashi index for Moon chart
-  planets: PlanetPosition[];
+  planets: Array<{rashiIndex: number; abbrHi: string}>;
 }
 
 // Standard North Indian diamond chart house anchor positions inside 300x300 viewBox

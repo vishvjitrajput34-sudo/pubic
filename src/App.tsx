@@ -134,6 +134,8 @@ export default function App() {
         '/src/assets/images/bhakti_diya_temple_1798325654529.jpg',
         '/src/assets/images/bhakti_surya_navagraha_1798325656673.jpg',
         '/src/assets/images/durga_saptashati_hero_1798326265247.jpg',
+        '/src/assets/images/shri_ganesh_cover_1798491906748.jpg',
+        '/assets/aistudio/WhatsApp_Image_2026-12-27_at_1.14.50_AM_f3d7fcaf.jpeg',
         ...[
           ...BUILT_IN_STORIES,
           ...PANCHATANTRA_STORIES,

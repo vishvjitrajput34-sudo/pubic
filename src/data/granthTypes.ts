@@ -6,6 +6,11 @@ export interface GranthVerse {
   hindi: string;
 }
 
+export interface GranthSection {
+  heading: string;
+  paragraphs: string[];
+}
+
 export interface GranthChapter {
   id: string;
   order: number;
@@ -14,6 +19,8 @@ export interface GranthChapter {
   subtitle: string;
   metaLine?: string;
   kathaHi: string[];
+  sections?: GranthSection[];
+  highlights?: string[];
   verses: GranthVerse[];
   saar?: string;
   colophon?: string;

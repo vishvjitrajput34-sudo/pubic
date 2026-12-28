@@ -121,6 +121,14 @@ export const GranthLibraryView: React.FC = () => {
       if (ch.kathaHi.length > 0 && (scriptMode === 'both' || scriptMode === 'hindi')) {
         parts.push(`\n${ch.kathaHi.join('\n\n')}`);
       }
+      if (ch.sections && ch.sections.length > 0 && (scriptMode === 'both' || scriptMode === 'hindi')) {
+        for (const sec of ch.sections) {
+          parts.push(`\n◆ ${sec.heading}\n${sec.paragraphs.join('\n\n')}`);
+        }
+      }
+      if (ch.highlights && ch.highlights.length > 0 && (scriptMode === 'both' || scriptMode === 'hindi')) {
+        parts.push(`\nमुख्य बिंदु:\n${ch.highlights.map((h) => `• ${h}`).join('\n')}`);
+      }
       if (ch.verses.length > 0) {
         const formattedVerses = ch.verses.map((v) => {
           const lines: string[] = [];
@@ -445,21 +453,61 @@ export const GranthLibraryView: React.FC = () => {
 
           <div className="mx-auto max-w-[66ch] space-y-8 px-5 py-8 sm:px-9 sm:py-10">
             {/* Hindi Narrative */}
-            {activeChapter.kathaHi.length > 0 && (scriptMode === 'both' || scriptMode === 'hindi') && (
-              <section className="space-y-4">
-                <h3 className="text-xs font-semibold tracking-wider text-[#1A4A43] dark:text-[#E2B459]">
-                  ॥ संपूर्ण परिचय एवं कथा-सार ॥
-                </h3>
-                {activeChapter.kathaHi.map((para, idx) => (
-                  <p
-                    key={`${activeChapter.id}-p-${idx}`}
-                    className={`storybook-prose-hi text-[#1F2B28] dark:text-[#E6E2D8] ${scale.prose}`}
-                  >
-                    {para}
-                  </p>
-                ))}
-              </section>
-            )}
+            {(activeChapter.kathaHi.length > 0 || (activeChapter.sections && activeChapter.sections.length > 0)) &&
+              (scriptMode === 'both' || scriptMode === 'hindi') && (
+                <section className="space-y-6">
+                  <h3 className="text-xs font-semibold tracking-wider text-[#1A4A43] dark:text-[#E2B459]">
+                    ॥ संपूर्ण विस्तार एवं कथा-वर्णन ॥
+                  </h3>
+                  {activeChapter.kathaHi.map((para, idx) => (
+                    <p
+                      key={`${activeChapter.id}-p-${idx}`}
+                      className={`storybook-prose-hi text-[#1F2B28] dark:text-[#E6E2D8] ${scale.prose}`}
+                    >
+                      {para}
+                    </p>
+                  ))}
+
+                  {activeChapter.sections &&
+                    activeChapter.sections.map((sec, sIdx) => (
+                      <div
+                        key={`${activeChapter.id}-sec-${sIdx}`}
+                        className="space-y-3 border-l-2 border-[#E2B459]/70 pl-4 sm:pl-5"
+                      >
+                        <h4 className="font-display text-lg font-semibold text-[#1A4A43] sm:text-xl dark:text-[#E2B459]">
+                          {sec.heading}
+                        </h4>
+                        {sec.paragraphs.map((para, pIdx) => (
+                          <p
+                            key={`${activeChapter.id}-sec-${sIdx}-p-${pIdx}`}
+                            className={`storybook-prose-hi text-[#1F2B28] dark:text-[#E6E2D8] ${scale.prose}`}
+                          >
+                            {para}
+                          </p>
+                        ))}
+                      </div>
+                    ))}
+
+                  {activeChapter.highlights && activeChapter.highlights.length > 0 && (
+                    <div className="space-y-2.5 rounded-2xl border border-[#EAE2D2] bg-[#FAF7F0] p-5 dark:border-[#2C3A35] dark:bg-[#131C1A]">
+                      <p className="text-xs font-semibold tracking-wide text-[#8C5A1E] dark:text-[#E2B459]">
+                        प्रमुख बिंदु एवं शिक्षाएँ
+                      </p>
+                      <ul className="space-y-2">
+                        {activeChapter.highlights.map((item, hIdx) => (
+                          <li
+                            key={`${activeChapter.id}-h-${hIdx}`}
+                            className={`storybook-prose-hi flex items-start gap-2.5 text-[#263430] dark:text-[#D5DDD9] ${scale.prose}`}
+                          >
+                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C97B23] dark:bg-[#E2B459]" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </section>
+              )}
 
             {/* Authentic Sanskrit Shlokas / Mantras */}
             {activeChapter.verses.length > 0 && (
@@ -552,7 +600,7 @@ export const GranthLibraryView: React.FC = () => {
 
       {/* Honest Editorial Note */}
       <p className="text-center text-xs leading-relaxed text-[#6E7C78] dark:text-[#8E9E99]">
-        नोट: रामायण, भागवत महापुराण, देवी भागवत और चारों वेदों के संपूर्ण मूल संस्कृत पाठ (80,000+ श्लोक/मंत्र) अत्यंत विशाल हैं। इस ऑफ़लाइन संस्करण में सभी 7 कांड, सभी 12-12 स्कंध एवं चारों वेदों की संपूर्ण हिंदी कथा-सार और सर्वाधिक प्रसिद्ध प्रामाणिक संस्कृत मंत्र/श्लोक शुद्ध रूप में संकलित किए गए हैं।
+        नोट: रामायण के सभी 7 कांड, श्रीमद्भागवत महापुराण के सभी 12 स्कंध, श्री देवी भागवत के सभी 12 स्कंध और चारों वेदों को अब प्रसंग-वार विस्तृत वर्णन, प्रमुख बिंदु एवं प्रामाणिक संस्कृत श्लोक-मंत्रों के हिंदी भावार्थ सहित ऑफ़लाइन संकलित किया गया है।
       </p>
 
       <AdUnit slot={ADSENSE_SLOTS.library} />

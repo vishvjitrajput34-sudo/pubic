@@ -20,7 +20,7 @@ interface JanamKundliViewProps {
   onOpenBhakti?: () => void;
 }
 
-type ReportTab = 'overview' | 'bhava' | 'dasha' | 'predictions' | 'pastlife';
+type ReportTab = 'overview' | 'bhava' | 'dasha' | 'predictions' | 'extras' | 'pastlife';
 
 const STORAGE_KEY = 'lanternleaf:savedKundlis';
 
@@ -45,9 +45,10 @@ const saveSavedKundlis = (list: KundliInput[]): void => {
 
 const REPORT_TABS: Array<{id: ReportTab; label: string}> = [
   {id: 'overview', label: 'कुंडली व राशि'},
-  {id: 'bhava', label: '12 भाव व पंचांग'},
+  {id: 'bhava', label: '12 भाव, पंचांग व घात'},
   {id: 'dasha', label: 'सभी ग्रह व महादशा'},
-  {id: 'predictions', label: 'भविष्यफल व योग'},
+  {id: 'predictions', label: 'भविष्यफल व दोष'},
+  {id: 'extras', label: 'रत्न, अंक व वर्ग'},
   {id: 'pastlife', label: 'पिछला जन्म व उपाय'},
 ];
 
@@ -348,10 +349,10 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
               <button
                 type="button"
                 onClick={handleExportPdf}
-                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#7C1D13] px-4 text-xs font-semibold text-[#FFF4D6] cursor-pointer hover:bg-[#64160E] dark:bg-[#E2B459] dark:text-[#101615]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#F5820D] px-4 text-xs font-semibold text-white cursor-pointer hover:bg-[#DC7208]"
               >
                 <FileDown className="h-3.5 w-3.5" />
-                <span>संपूर्ण PDF</span>
+                <span>संपूर्ण 17-पृष्ठ PDF</span>
               </button>
             </div>
           </header>
@@ -585,12 +586,38 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
                       <dt className="text-xs text-[#6E5C3E] dark:text-[#C8B88E]">निर्देशांक</dt>
                       <dd className="mt-0.5 font-semibold tabular-nums">{report.birthPanchang.coordinatesLabel}</dd>
                     </div>
+                    <div>
+                      <dt className="text-xs text-[#6E5C3E] dark:text-[#C8B88E]">सूर्योदय / सूर्यास्त</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums">
+                        {report.sunriseSunset.sunrise} / {report.sunriseSunset.sunset}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#6E5C3E] dark:text-[#C8B88E]">लग्न अंश</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums">{report.ascendantDms}</dd>
+                    </div>
                     <div className="col-span-2">
                       <dt className="text-xs text-[#6E5C3E] dark:text-[#C8B88E]">मुख्य बीज मंत्र</dt>
-                      <dd className="mt-0.5 font-semibold text-[#7C1D13] dark:text-[#E2B459]">
+                      <dd className="mt-0.5 font-semibold text-[#C95B14] dark:text-[#E2B459]">
                         {report.avakhada.beejMantra}
                       </dd>
                     </div>
+                  </dl>
+                </div>
+
+                {/* Ghat Chakra */}
+                <div className="space-y-3">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    घात चक्र (चंद्र राशि अनुसार सावधानी संकेत)
+                  </h3>
+                  <dl className="grid grid-cols-2 gap-4 rounded-2xl border border-[#EAE2D2] bg-white p-5 text-sm sm:grid-cols-4 lg:grid-cols-7 dark:border-[#24322E] dark:bg-[#111817]">
+                    <div><dt className="text-xs text-[#6E7C78]">मास</dt><dd className="mt-0.5 font-semibold">{report.ghatChakra.month}</dd></div>
+                    <div><dt className="text-xs text-[#6E7C78]">तिथि</dt><dd className="mt-0.5 font-semibold tabular-nums">{report.ghatChakra.tithi}</dd></div>
+                    <div><dt className="text-xs text-[#6E7C78]">वार</dt><dd className="mt-0.5 font-semibold">{report.ghatChakra.day}</dd></div>
+                    <div><dt className="text-xs text-[#6E7C78]">नक्षत्र</dt><dd className="mt-0.5 font-semibold">{report.ghatChakra.nakshatra}</dd></div>
+                    <div><dt className="text-xs text-[#6E7C78]">योग</dt><dd className="mt-0.5 font-semibold">{report.ghatChakra.yoga}</dd></div>
+                    <div><dt className="text-xs text-[#6E7C78]">करण</dt><dd className="mt-0.5 font-semibold">{report.ghatChakra.karana}</dd></div>
+                    <div><dt className="text-xs text-[#6E7C78]">प्रहर</dt><dd className="mt-0.5 font-semibold tabular-nums">{report.ghatChakra.prahar}</dd></div>
                   </dl>
                 </div>
 
@@ -745,41 +772,53 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
                     नवग्रह स्थिति तालिका (निरयण लाहिड़ी)
                   </h3>
                   <div className="overflow-x-auto rounded-2xl border border-[#EAE2D2] dark:border-[#24322E]">
-                    <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+                    <table className="w-full min-w-[760px] border-collapse text-left text-sm">
                       <thead>
                         <tr className="border-b border-[#EAE2D2] bg-[#FAF5E9] text-xs font-semibold text-[#5A4C35] dark:border-[#24322E] dark:bg-[#1C241E] dark:text-[#D4C7A6]">
-                          <th className="px-4 py-3">ग्रह</th>
-                          <th className="px-4 py-3">राशि</th>
-                          <th className="px-4 py-3">अंश</th>
-                          <th className="px-4 py-3">भाव (लग्न से)</th>
-                          <th className="px-4 py-3">नक्षत्र / चरण</th>
-                          <th className="px-4 py-3">नवांश (D9)</th>
-                          <th className="px-4 py-3">स्थिति</th>
+                          <th className="px-3 py-3">ग्रह</th>
+                          <th className="px-3 py-3">वक्र</th>
+                          <th className="px-3 py-3">राशि</th>
+                          <th className="px-3 py-3">अंश (DMS)</th>
+                          <th className="px-3 py-3">स्वामी</th>
+                          <th className="px-3 py-3">भाव</th>
+                          <th className="px-3 py-3">नक्षत्र / चरण</th>
+                          <th className="px-3 py-3">अवस्था</th>
+                          <th className="px-3 py-3">नवांश (D9)</th>
+                          <th className="px-3 py-3">स्थिति</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#EFEAE0] bg-white dark:divide-[#24322E] dark:bg-[#111817]">
                         {report.planets.map((p) => (
                           <tr key={p.key}>
-                            <td className="px-4 py-3 font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                            <td className="px-3 py-3 font-semibold text-[#17211F] dark:text-[#F0ECE2]">
                               {p.nameHi}
                             </td>
-                            <td className="px-4 py-3 text-[#3E4C48] dark:text-[#C8D2CE]">
+                            <td className="px-3 py-3 text-xs font-semibold text-[#C95B14]">
+                              {p.isRetrograde ? 'व' : '—'}
+                            </td>
+                            <td className="px-3 py-3 text-[#3E4C48] dark:text-[#C8D2CE]">
                               {p.rashiName}
                             </td>
-                            <td className="px-4 py-3 tabular-nums text-[#3E4C48] dark:text-[#C8D2CE]">
-                              {p.degreeInRashi.toFixed(1)}°
+                            <td className="px-3 py-3 tabular-nums text-xs text-[#3E4C48] dark:text-[#C8D2CE]">
+                              {p.dmsLabel}
                             </td>
-                            <td className="px-4 py-3 tabular-nums text-[#3E4C48] dark:text-[#C8D2CE]">
+                            <td className="px-3 py-3 text-xs text-[#3E4C48] dark:text-[#C8D2CE]">
+                              {p.signLord}
+                            </td>
+                            <td className="px-3 py-3 tabular-nums text-[#3E4C48] dark:text-[#C8D2CE]">
                               {p.houseFromLagna}वाँ
                             </td>
-                            <td className="px-4 py-3 text-[#3E4C48] dark:text-[#C8D2CE]">
+                            <td className="px-3 py-3 text-xs text-[#3E4C48] dark:text-[#C8D2CE]">
                               {p.nakshatraName} ({p.nakshatraPada})
                             </td>
-                            <td className="px-4 py-3 text-[#3E4C48] dark:text-[#C8D2CE]">
+                            <td className="px-3 py-3 text-xs text-[#3E4C48] dark:text-[#C8D2CE]">
+                              {p.awastha}
+                            </td>
+                            <td className="px-3 py-3 text-xs text-[#3E4C48] dark:text-[#C8D2CE]">
                               {p.navamsaRashiName}
                             </td>
                             <td
-                              className={`px-4 py-3 font-semibold ${
+                              className={`px-3 py-3 font-semibold text-xs ${
                                 p.dignity === 'उच्च' || p.dignity === 'स्वगृही'
                                   ? 'text-[#1A4A43] dark:text-[#E2B459]'
                                   : p.dignity === 'नीच'
@@ -830,31 +869,51 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
 
                 {/* Dosha & Sade Sati Checks */}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                  <article className="space-y-2 rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-5 dark:border-[#333B2E] dark:bg-[#1C241E]">
-                    <p className="text-xs font-semibold text-[#8C3B2B] dark:text-[#E2B459]">
-                      मांगलिक विचार · {report.manglik.isManglik ? 'उपस्थित (आंशिक/पारंपरिक)' : 'अमांगलिक'}
-                    </p>
+                  <article className="space-y-2.5 rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-5 dark:border-[#333B2E] dark:bg-[#1C241E]">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[#C95B14] dark:text-[#E2B459]">
+                        मांगलिक विचार · {report.manglik.isManglik ? 'उपस्थित' : 'अमांगलिक'}
+                      </p>
+                      <span className="rounded-md bg-[#F5820D] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
+                        {report.manglik.percentage}%
+                      </span>
+                    </div>
                     <p className="storybook-prose-hi text-sm leading-relaxed text-[#4E4638] dark:text-[#C8C3B3]">
                       {report.manglik.summary}
                     </p>
+                    <ul className="space-y-1 border-t border-[#E6DAC2] pt-2 text-xs text-[#5A4423] dark:border-[#333B2E] dark:text-[#C8B88E]">
+                      {report.manglik.remedies.map((rem) => (
+                        <li key={rem}>• {rem}</li>
+                      ))}
+                    </ul>
                   </article>
 
-                  <article className="space-y-2 rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-5 dark:border-[#333B2E] dark:bg-[#1C241E]">
-                    <p className="text-xs font-semibold text-[#8C3B2B] dark:text-[#E2B459]">
-                      कालसर्प योग विचार · {report.kaalSarp.present ? 'संकेत उपस्थित' : 'दोष मुक्त'}
+                  <article className="space-y-2.5 rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-5 dark:border-[#333B2E] dark:bg-[#1C241E]">
+                    <p className="text-xs font-semibold text-[#C95B14] dark:text-[#E2B459]">
+                      कालसर्प योग · {report.kaalSarp.present ? report.kaalSarp.typeNameHi : 'दोष मुक्त'}
                     </p>
                     <p className="storybook-prose-hi text-sm leading-relaxed text-[#4E4638] dark:text-[#C8C3B3]">
                       {report.kaalSarp.summary}
                     </p>
+                    <ul className="space-y-1 border-t border-[#E6DAC2] pt-2 text-xs text-[#5A4423] dark:border-[#333B2E] dark:text-[#C8B88E]">
+                      {report.kaalSarp.remedies.map((rem) => (
+                        <li key={rem}>• {rem}</li>
+                      ))}
+                    </ul>
                   </article>
 
-                  <article className="space-y-2 rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-5 dark:border-[#333B2E] dark:bg-[#1C241E]">
-                    <p className="text-xs font-semibold text-[#8C3B2B] dark:text-[#E2B459]">
+                  <article className="space-y-2.5 rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-5 dark:border-[#333B2E] dark:bg-[#1C241E]">
+                    <p className="text-xs font-semibold text-[#C95B14] dark:text-[#E2B459]">
                       शनि गोचर · {report.sadeSati.phaseLabel}
                     </p>
                     <p className="storybook-prose-hi text-sm leading-relaxed text-[#4E4638] dark:text-[#C8C3B3]">
                       {report.sadeSati.summary}
                     </p>
+                    <ul className="space-y-1 border-t border-[#E6DAC2] pt-2 text-xs text-[#5A4423] dark:border-[#333B2E] dark:text-[#C8B88E]">
+                      {report.sadeSati.remedies.map((rem) => (
+                        <li key={rem}>• {rem}</li>
+                      ))}
+                    </ul>
                   </article>
                 </div>
 
@@ -882,7 +941,210 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
               </div>
             )}
 
-            {/* TAB 4: Past Life (Purva Janma / Ketu) & Simple Remedies */}
+            {/* TAB 5: Gemstones, Rudraksha, Numerology, Divisional Charts, Friendship & Planet Profiles */}
+            {reportTab === 'extras' && (
+              <div className="space-y-10">
+                {/* 3-Tier Gemstone Suggestions */}
+                <div className="space-y-4">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    रत्न सुझाव (जीवन · शुभ · भाग्य रत्न)
+                  </h3>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    {report.gemstones.map((g) => (
+                      <article
+                        key={g.roleHi}
+                        className="overflow-hidden rounded-2xl border border-[#EAE2D2] bg-white dark:border-[#24322E] dark:bg-[#111817]"
+                      >
+                        <div
+                          className="px-4 py-2.5 text-center text-sm font-bold text-white"
+                          style={{backgroundColor: g.accentHex}}
+                        >
+                          {g.roleHi}
+                        </div>
+                        <div
+                          className="px-4 py-2 text-center text-sm font-bold text-[#17211F] dark:text-[#F0ECE2]"
+                          style={{backgroundColor: `${g.accentHex}22`}}
+                        >
+                          {g.nameHi}
+                        </div>
+                        <div className="space-y-2 p-4 text-xs leading-relaxed text-[#3D4B47] dark:text-[#C5CFCC]">
+                          <p><span className="font-semibold">आधार:</span> {g.houseBasisHi}</p>
+                          <p>{g.description}</p>
+                          <dl className="grid grid-cols-2 gap-1.5 border-t border-[#EFEAE0] pt-2 dark:border-[#24322E]">
+                            <div><dt className="text-[#6E7C78]">वज़न</dt><dd className="font-semibold">{g.weight}</dd></div>
+                            <div><dt className="text-[#6E7C78]">धातु</dt><dd className="font-semibold">{g.metal}</dd></div>
+                            <div><dt className="text-[#6E7C78]">अंगुली</dt><dd className="font-semibold">{g.finger}</dd></div>
+                            <div><dt className="text-[#6E7C78]">दिन</dt><dd className="font-semibold">{g.day}</dd></div>
+                            <div className="col-span-2"><dt className="text-[#6E7C78]">उपरत्न</dt><dd className="font-semibold">{g.substitutes}</dd></div>
+                          </dl>
+                          <p className="rounded-lg bg-[#FFF5D8] p-2 font-semibold text-[#6B3E00]">
+                            मंत्र: {g.mantra}
+                          </p>
+                          <p className="text-[11px] text-[#8C3B2B] dark:text-[#DF877D]">
+                            सावधानी: {g.caution}
+                          </p>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Rudraksha Report */}
+                <div className="space-y-2 rounded-2xl border border-[#E8C5A0] bg-[#FFF8EE] p-6 text-center dark:border-[#493D2D] dark:bg-[#211C15]">
+                  <p className="text-xs font-semibold text-[#C95B14] dark:text-[#E2B459]">रुद्राक्ष परामर्श रिपोर्ट</p>
+                  <h3 className="font-display text-2xl font-semibold text-[#17211F] dark:text-[#F4EEDB]">
+                    {report.rudrakshaReport.comboTitle}
+                  </h3>
+                  <p className="text-sm font-bold text-[#C95B14] dark:text-[#F0D388]">
+                    {report.rudrakshaReport.mantra}
+                  </p>
+                  <p className="mx-auto max-w-[60ch] text-sm leading-relaxed text-[#4E4638] dark:text-[#C8C3B3]">
+                    {report.rudrakshaReport.summary}
+                  </p>
+                  <p className="mx-auto max-w-[60ch] text-xs font-medium text-[#5A4423] dark:text-[#E2B459]">
+                    लाभ: {report.rudrakshaReport.benefits}
+                  </p>
+                </div>
+
+                {/* Numerology Report */}
+                <div className="space-y-4">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    अंक ज्योतिष (Numerology Report)
+                  </h3>
+                  <div className="grid grid-cols-3 gap-4 rounded-2xl border border-[#EAE2D2] bg-white p-5 text-center dark:border-[#24322E] dark:bg-[#111817]">
+                    <div>
+                      <p className="text-4xl font-bold tabular-nums text-[#2E9B5C] sm:text-5xl">
+                        {report.numerology.destinyNumber}
+                      </p>
+                      <p className="mt-1 text-xs font-semibold text-[#2E9B5C]">भाग्यांक</p>
+                    </div>
+                    <div>
+                      <p className="text-4xl font-bold tabular-nums text-[#E6492D] sm:text-5xl">
+                        {report.numerology.radicalNumber}
+                      </p>
+                      <p className="mt-1 text-xs font-semibold text-[#E6492D]">मूलांक</p>
+                    </div>
+                    <div>
+                      <p className="text-4xl font-bold tabular-nums text-[#1E6BC4] sm:text-5xl">
+                        {report.numerology.nameNumber}
+                      </p>
+                      <p className="mt-1 text-xs font-semibold text-[#1E6BC4]">नामांक</p>
+                    </div>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-4 rounded-2xl border border-[#EAE2D2] bg-[#FAF5E9] p-5 text-sm sm:grid-cols-3 lg:grid-cols-4 dark:border-[#333B2E] dark:bg-[#1C241E]">
+                    <div><dt className="text-xs text-[#6E5C3E]">स्वामी ग्रह</dt><dd className="font-semibold">{report.numerology.radicalRuler}</dd></div>
+                    <div><dt className="text-xs text-[#6E5C3E]">मित्र अंक</dt><dd className="font-semibold tabular-nums">{report.numerology.friendlyNums}</dd></div>
+                    <div><dt className="text-xs text-[#6E5C3E]">सम / अशुभ अंक</dt><dd className="font-semibold tabular-nums">{report.numerology.neutralNums} / {report.numerology.evilNums}</dd></div>
+                    <div><dt className="text-xs text-[#6E5C3E]">शुभ वार</dt><dd className="font-semibold">{report.numerology.luckyDays}</dd></div>
+                    <div><dt className="text-xs text-[#6E5C3E]">शुभ रंग</dt><dd className="font-semibold">{report.numerology.luckyColor}</dd></div>
+                    <div><dt className="text-xs text-[#6E5C3E]">शुभ रत्न / उपरत्न</dt><dd className="font-semibold">{report.numerology.luckyStone} / {report.numerology.subStone}</dd></div>
+                    <div><dt className="text-xs text-[#6E5C3E]">इष्ट देव</dt><dd className="font-semibold">{report.numerology.luckyGod}</dd></div>
+                    <div><dt className="text-xs text-[#6E5C3E]">शुभ धातु</dt><dd className="font-semibold">{report.numerology.luckyMetal}</dd></div>
+                    <div className="col-span-full border-t border-[#E6DAC2] pt-3 text-xs leading-relaxed text-[#4E4638] dark:border-[#333B2E] dark:text-[#C8C3B3]">
+                      <p>{report.numerology.aboutText}</p>
+                      <p className="mt-1"><strong>व्रत:</strong> {report.numerology.fastNote} &nbsp;|&nbsp; <strong>वास्तु:</strong> {report.numerology.vastuNote}</p>
+                    </div>
+                  </dl>
+                </div>
+
+                {/* Divisional Charts (Vargas) */}
+                <div className="space-y-4">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    विभागीय चक्र (षोडशवर्ग — D2, D3, D4, D7, D10, D12)
+                  </h3>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {report.divisionalCharts
+                      .filter((c) => c.id !== 'D9')
+                      .map((chart) => (
+                        <KundliChartSvg
+                          key={chart.id}
+                          title={chart.titleHi}
+                          subtitle={chart.significanceHi}
+                          baseRashiIndex={chart.lagnaIndex}
+                          planets={chart.planets}
+                        />
+                      ))}
+                  </div>
+                </div>
+
+                {/* Composite Planetary Friendship (Five-Fold) */}
+                <div className="space-y-3">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    पंचधा ग्रह मैत्री चक्र (Five-Fold Friendship)
+                  </h3>
+                  <div className="overflow-x-auto rounded-2xl border border-[#EAE2D2] dark:border-[#24322E]">
+                    <table className="w-full min-w-[560px] border-collapse text-center text-xs">
+                      <thead>
+                        <tr className="bg-[#F5820D] text-white font-semibold">
+                          <th className="px-3 py-2.5 text-left">ग्रह</th>
+                          {report.friendship.planets.map((pl) => (
+                            <th key={pl} className="px-2 py-2.5">{pl}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F7E8EA] bg-white dark:divide-[#24322E] dark:bg-[#111817]">
+                        {report.friendship.planets.map((rowPl, i) => (
+                          <tr key={rowPl} className={i % 2 === 1 ? 'bg-[#FDEEEF] dark:bg-[#1A1A1D]' : ''}>
+                            <td className="px-3 py-2 text-left font-bold text-[#17211F] dark:text-[#F0ECE2]">{rowPl}</td>
+                            {report.friendship.fiveFold[i].map((cell, j) => (
+                              <td
+                                key={`${rowPl}-${j}`}
+                                className={`px-2 py-2 font-semibold ${
+                                  cell === 'अधिमित्र' || cell === 'मित्र'
+                                    ? 'text-[#1F7A4C]'
+                                    : cell === 'अधिशत्रु' || cell === 'शत्रु'
+                                      ? 'text-[#C93A2B]'
+                                      : 'text-[#666B7A]'
+                                }`}
+                              >
+                                {cell}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Individual Planet Profiles (All 9 Planets) */}
+                <div className="space-y-4">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    नवग्रह व्यक्तिगत प्रोफ़ाइल (सभी 9 ग्रह)
+                  </h3>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {report.planetProfiles.map((pp) => (
+                      <article
+                        key={pp.key}
+                        className="overflow-hidden rounded-2xl border border-[#EAE2D2] bg-white dark:border-[#24322E] dark:bg-[#111817]"
+                      >
+                        <div
+                          className="flex items-center gap-3 px-4 py-3 text-white"
+                          style={{backgroundColor: pp.accentHex}}
+                        >
+                          <span className="text-2xl font-bold leading-none">{pp.symbol}</span>
+                          <div>
+                            <h4 className="text-sm font-bold">{pp.nameHi} ({pp.englishName})</h4>
+                            <p className="text-[11px] opacity-90">{pp.rashiName} · {pp.dmsLabel}</p>
+                          </div>
+                        </div>
+                        <div className="space-y-2 p-4 text-xs leading-relaxed text-[#3D4B47] dark:text-[#C5CFCC]">
+                          <p className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                            {pp.housePlacedName} · {pp.nakshatraLabel}
+                          </p>
+                          <p>{pp.houseInsight}</p>
+                          <p className="rounded-lg bg-[#FAF5E9] p-2 font-semibold text-[#C95B14] dark:bg-[#1C241E] dark:text-[#E2B459]">
+                            {pp.mantra}
+                          </p>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 6: Past Life (Purva Janma / Ketu) & Simple Remedies */}
             {reportTab === 'pastlife' && (
               <div className="space-y-8">
                 <section className="space-y-4 rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-6 sm:p-7 dark:border-[#333B2E] dark:bg-[#1C241E]">
@@ -975,18 +1237,18 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
             className="flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-[#DFD6C3] bg-[#FFFDF8] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[#EAE2D2] bg-[#7C1D13] px-5 py-3.5 text-[#FFF4D6]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#EAE2D2] bg-[#F5820D] px-5 py-3.5 text-white">
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold">॥ श्री गणेशाय नमः ॥ — PDF प्रीव्यू</p>
-                <p className="truncate text-[11px] text-[#F8D57E]">
-                  संपूर्ण 4-पृष्ठ जन्म पत्रिका ({report.name})
+                <p className="truncate text-sm font-bold">॥ श्री गणेशाय नमः ॥ — संपूर्ण जन्म पत्रिका प्रीव्यू</p>
+                <p className="truncate text-[11px] text-[#FFF4D6]">
+                  सभी 17 पृष्ठ · सभी 6 टैब शामिल ({report.name})
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={handleExportPdf}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#E2B459] px-3.5 text-xs font-bold text-[#101615] cursor-pointer"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#C95B14] cursor-pointer"
                 >
                   <FileDown className="h-4 w-4" />
                   <span>PDF सेव करें</span>
