@@ -1,11 +1,14 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {lazy, Suspense, useCallback, useEffect, useMemo, useState} from 'react';
 import {
   Bookmark,
   BookOpen,
   Feather,
+  Image as ImageIcon,
   Moon,
   Plus,
   ScrollText,
+  Settings,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import {AKBAR_BIRBAL_STORIES} from './data/akbarBirbalStories';
@@ -17,15 +20,46 @@ import {LOVE_STORIES} from './data/loveStories';
 import {PANCHATANTRA_STORIES} from './data/panchatantraStories';
 import {MOTIVATIONAL_POEMS} from './data/poemsStories';
 import {TENALI_RAMA_STORIES} from './data/tenaliRamaStories';
-import {AboutDeveloperModal} from './components/AboutDeveloper';
-import {BookmarksView} from './components/BookmarksView';
-import {BhaktiView} from './components/BhaktiView';
-import {JokesShayariView} from './components/JokesShayariView';
+import {AppUpdateBanner} from './components/AppUpdateBanner';
 import {LibraryView} from './components/LibraryView';
-import {PrivacyPolicyModal} from './components/PrivacyPolicyModal';
-import {StoryCreator} from './components/StoryCreator';
-import {StoryReader} from './components/StoryReader';
 import {loadAdSenseScript} from './lib/adsense';
+
+const AboutDeveloperModal = lazy(() =>
+  import('./components/AboutDeveloper').then((m) => ({default: m.AboutDeveloperModal}))
+);
+const AppSettingsModal = lazy(() =>
+  import('./components/AppSettingsModal').then((m) => ({default: m.AppSettingsModal}))
+);
+const BookmarksView = lazy(() =>
+  import('./components/BookmarksView').then((m) => ({default: m.BookmarksView}))
+);
+const BhaktiView = lazy(() =>
+  import('./components/BhaktiView').then((m) => ({default: m.BhaktiView}))
+);
+const GreetingCardStudio = lazy(() =>
+  import('./components/GreetingCardStudio').then((m) => ({default: m.GreetingCardStudio}))
+);
+const JanamKundliView = lazy(() =>
+  import('./components/JanamKundliView').then((m) => ({default: m.JanamKundliView}))
+);
+const JokesShayariView = lazy(() =>
+  import('./components/JokesShayariView').then((m) => ({default: m.JokesShayariView}))
+);
+const PrivacyPolicyModal = lazy(() =>
+  import('./components/PrivacyPolicyModal').then((m) => ({default: m.PrivacyPolicyModal}))
+);
+const StoryCreator = lazy(() =>
+  import('./components/StoryCreator').then((m) => ({default: m.StoryCreator}))
+);
+const StoryReader = lazy(() =>
+  import('./components/StoryReader').then((m) => ({default: m.StoryReader}))
+);
+import {
+  type AppPreferences,
+  applyAppPreferencesToDocument,
+  loadAppPreferences,
+  saveAppPreferences,
+} from './lib/appPreferences';
 import {
   deleteCustomStory,
   loadBookmarkedIds,
@@ -63,20 +97,31 @@ export default function App() {
   const [readerSettings, setReaderSettings] = useState<ReaderSettings>(() =>
     loadReaderSettings()
   );
-  const [isDark, setIsDark] = useState<boolean>(() => loadDarkMode());
+  const [appPrefs, setAppPrefs] = useState<AppPreferences>(() => {
+    const loaded = loadAppPreferences();
+    // Respect legacy darkMode flag if user had toggled dark mode before prefs existed
+    if (loaded.theme === 'heritage' && loadDarkMode()) {
+      return {...loaded, theme: 'midnight'};
+    }
+    return loaded;
+  });
+  const isDark = appPrefs.theme === 'midnight';
   const [activeStory, setActiveStory] = useState<{story: Story; startPage: number} | null>(
     null
   );
   const [editingStory, setEditingStory] = useState<Story | null>(null);
+  const [createMode, setCreateMode] = useState<'card' | 'story'>('card');
   const [showDeveloperModal, setShowDeveloperModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Sync Tailwind dark variant class on <html>
+  // Sync global theme, font, font-scale, and Tailwind dark class on <html>
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
-    saveDarkMode(isDark);
-  }, [isDark]);
+    applyAppPreferencesToDocument(appPrefs);
+    saveAppPreferences(appPrefs);
+    saveDarkMode(appPrefs.theme === 'midnight');
+  }, [appPrefs]);
 
   // Load offline custom stories from IndexedDB and softly warm artwork cache once online
   useEffect(() => {
@@ -96,14 +141,22 @@ export default function App() {
           ...TENALI_RAMA_STORIES,
           ...MOTIVATIONAL_POEMS,
           ...LOVE_STORIES,
+          ...BLOGGER_STORIES,
         ]
           .map((s) => s.coverUrl)
           .filter((u): u is string => Boolean(u)),
       ])
     );
     if (navigator.onLine) {
-      void warmOfflineIllustrations(bundledUrls);
-      void loadAdSenseScript();
+      const timerId = window.setTimeout(() => {
+        void loadAdSenseScript();
+        // Skip aggressive prefetching on slow/data-saver mobile connections
+        const conn = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection;
+        if (!conn?.saveData) {
+          void warmOfflineIllustrations(bundledUrls);
+        }
+      }, 4000);
+      return () => window.clearTimeout(timerId);
     }
   }, []);
 
@@ -238,18 +291,26 @@ export default function App() {
     return allStories[(idx + 1) % allStories.length];
   }, [activeStory, allStories]);
 
-  const navItems: Array<{id: NavTab; label: string; icon: React.ComponentType<{className?: string}>}> = [
-    {id: 'library', label: 'Library', icon: BookOpen},
-    {id: 'bhakti', label: 'Bhakti', icon: ScrollText},
-    {id: 'shayari', label: 'Shayari', icon: Feather},
-    {id: 'create', label: 'Create', icon: Plus},
-    {id: 'bookmarks', label: 'Bookmarks', icon: Bookmark},
-  ];
+  const navCatalog: Record<
+    NavTab,
+    {id: NavTab; label: string; mobileLabel?: string; icon: React.ComponentType<{className?: string}>}
+  > = {
+    library: {id: 'library', label: 'Library', icon: BookOpen},
+    bhakti: {id: 'bhakti', label: 'Bhakti', icon: ScrollText},
+    kundli: {id: 'kundli', label: 'Kundli', icon: Sparkles},
+    shayari: {id: 'shayari', label: 'Shayari', icon: Feather},
+    create: {id: 'create', label: 'Create', icon: Plus},
+    bookmarks: {id: 'bookmarks', label: 'Bookmarks', mobileLabel: 'Saved', icon: Bookmark},
+  };
+  const navItems = useMemo(
+    () => appPrefs.navOrder.map((id) => navCatalog[id]).filter(Boolean),
+    [appPrefs.navOrder]
+  );
 
   return (
-    <div className="min-h-screen bg-[#F6F4EF] text-[#17211F] transition-colors duration-200 dark:bg-[#101615] dark:text-[#EAE6DC]">
+    <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-ink)] transition-colors duration-200">
       {/* Top Bar — strictly 3 zones on desktop, compact 48px on mobile */}
-      <header className="pt-safe sticky top-0 z-30 border-b border-[#E2DCD0]/80 bg-[#F6F4EF]/90 backdrop-blur-md dark:border-[#22302C] dark:bg-[#101615]/90">
+      <header className="pt-safe sticky top-0 z-30 border-b border-[var(--app-border)] bg-[var(--app-bg)]/92 backdrop-blur-md">
         <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-8 px-4 sm:h-16 sm:px-6 lg:px-8">
           {/* Zone 1: Single-line brand wordmark */}
           <button
@@ -293,12 +354,27 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Single primary action (desktop) / theme toggle (mobile) */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Zone 3: Settings, quick theme toggle & New Story action */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setIsDark((prev) => !prev)}
-              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[#4B5955] hover:bg-black/5 dark:text-[#B8C4BF] dark:hover:bg-white/10 cursor-pointer"
+              onClick={() => setShowSettingsModal(true)}
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--app-muted)] hover:bg-black/5 hover:text-[var(--app-ink)] dark:hover:bg-white/10 cursor-pointer"
+              aria-label="Open settings"
+              title="सेटिंग्स (लेआउट, थीम, फ़ॉन्ट, आवाज़)"
+            >
+              <Settings className="h-5 w-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setAppPrefs((prev) => ({
+                  ...prev,
+                  theme: prev.theme === 'midnight' ? 'heritage' : 'midnight',
+                }))
+              }
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--app-muted)] hover:bg-black/5 hover:text-[var(--app-ink)] dark:hover:bg-white/10 cursor-pointer"
               aria-label={isDark ? 'Switch to daylight theme' : 'Switch to night theme'}
             >
               {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
@@ -326,33 +402,91 @@ export default function App() {
             stories={allStories}
             progressMap={progressMap}
             bookmarkedIds={bookmarkedIds}
+            homeSectionOrder={appPrefs.homeSectionOrder}
+            hiddenHomeSections={appPrefs.hiddenHomeSections}
             onOpenStory={handleOpenStory}
             onToggleBookmark={handleToggleBookmark}
             onCreateNew={() => {
               setEditingStory(null);
+              setCreateMode('story');
               setActiveTab('create');
             }}
             onEditStory={(story) => {
               setEditingStory(story);
+              setCreateMode('story');
               setActiveTab('create');
             }}
             onDeleteStory={handleDeleteCustomStory}
           />
         )}
 
+        <Suspense
+          fallback={
+            <div className="flex min-h-[260px] items-center justify-center text-sm font-medium text-[var(--app-muted)]">
+              लोड हो रहा है...
+            </div>
+          }
+        >
         {activeTab === 'bhakti' && <BhaktiView />}
+
+        {activeTab === 'kundli' && (
+          <JanamKundliView onOpenBhakti={() => setActiveTab('bhakti')} />
+        )}
 
         {activeTab === 'shayari' && <JokesShayariView />}
 
         {activeTab === 'create' && (
-          <StoryCreator
-            initialStory={editingStory}
-            onSaveStory={handleSaveCustomStory}
-            onCancel={() => {
-              setEditingStory(null);
-              setActiveTab('library');
-            }}
-          />
+          <div className="space-y-6">
+            {!editingStory && (
+              <div
+                className="inline-flex w-full max-w-md items-center gap-1 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-1.5 shadow-xs"
+                role="tablist"
+                aria-label="Create mode switcher"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={createMode === 'card'}
+                  onClick={() => setCreateMode('card')}
+                  className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
+                    createMode === 'card'
+                      ? 'bg-[var(--app-accent)] text-[var(--app-accent-fg)]'
+                      : 'text-[var(--app-muted)] hover:bg-black/5 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <ImageIcon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">शुभकामना कार्ड (5000)</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={createMode === 'story'}
+                  onClick={() => setCreateMode('story')}
+                  className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
+                    createMode === 'story'
+                      ? 'bg-[var(--app-accent)] text-[var(--app-accent-fg)]'
+                      : 'text-[var(--app-muted)] hover:bg-black/5 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <BookOpen className="h-4 w-4 shrink-0" />
+                  <span className="truncate">नई कहानी लिखें</span>
+                </button>
+              </div>
+            )}
+
+            {createMode === 'card' && !editingStory ? (
+              <GreetingCardStudio />
+            ) : (
+              <StoryCreator
+                initialStory={editingStory}
+                onSaveStory={handleSaveCustomStory}
+                onCancel={() => {
+                  setEditingStory(null);
+                  setActiveTab('library');
+                }}
+              />
+            )}
+          </div>
         )}
 
         {activeTab === 'bookmarks' && (
@@ -366,6 +500,7 @@ export default function App() {
             onRemovePassage={handleRemovePassage}
           />
         )}
+        </Suspense>
       </main>
 
       {/* Clean Footer Credit */}
@@ -400,10 +535,10 @@ export default function App() {
       {/* Mobile Bottom Tab Bar — 60px compact height (header 48px + bottom 60px = 108px) */}
       {!activeStory && (
         <nav
-          className="pb-safe fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2DCD0] bg-[#F6F4EF]/94 backdrop-blur-md md:hidden dark:border-[#22302C] dark:bg-[#101615]/94"
+          className="pb-safe fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--app-border)] bg-[var(--app-bg)]/95 backdrop-blur-md md:hidden"
           aria-label="Mobile navigation"
         >
-          <div className="grid h-[60px] grid-cols-5 items-center">
+          <div className="grid h-[60px] grid-cols-6 items-center">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -421,9 +556,9 @@ export default function App() {
                       : 'text-[#5E6C68] dark:text-[#8E9E99]'
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
-                  <span className="text-[10px] font-medium tracking-tight">
-                    {item.label}
+                  <Icon className="h-[18px] w-[18px]" />
+                  <span className="text-[10px] font-medium tracking-tight whitespace-nowrap">
+                    {item.mobileLabel ?? item.label}
                   </span>
                 </button>
               );
@@ -442,40 +577,54 @@ export default function App() {
         </div>
       )}
 
-      {/* Full-Screen Immersive Story Reader */}
-      {activeStory && (
-        <StoryReader
-          story={activeStory.story}
-          initialPage={activeStory.startPage}
-          isBookmarked={bookmarkedIds.includes(activeStory.story.id)}
-          savedPassages={savedPassages}
-          settings={readerSettings}
-          onUpdateSettings={handleUpdateReaderSettings}
-          onPageChange={(pageIdx, completed) =>
-            handlePageChange(activeStory.story, pageIdx, completed)
-          }
-          onToggleBookmark={() => handleToggleBookmark(activeStory.story.id)}
-          onTogglePassage={(pageIdx, chapterTitle, excerpt) =>
-            handleTogglePassage(activeStory.story.id, pageIdx, chapterTitle, excerpt)
-          }
-          onClose={() => setActiveStory(null)}
-          nextStory={nextStoryAfterActive}
-          onOpenStory={(story, startPage = 0) => handleOpenStory(story, startPage)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {/* Full-Screen Immersive Story Reader */}
+        {activeStory && (
+          <StoryReader
+            story={activeStory.story}
+            initialPage={activeStory.startPage}
+            isBookmarked={bookmarkedIds.includes(activeStory.story.id)}
+            savedPassages={savedPassages}
+            settings={readerSettings}
+            onUpdateSettings={handleUpdateReaderSettings}
+            onPageChange={(pageIdx, completed) =>
+              handlePageChange(activeStory.story, pageIdx, completed)
+            }
+            onToggleBookmark={() => handleToggleBookmark(activeStory.story.id)}
+            onTogglePassage={(pageIdx, chapterTitle, excerpt) =>
+              handleTogglePassage(activeStory.story.id, pageIdx, chapterTitle, excerpt)
+            }
+            onClose={() => setActiveStory(null)}
+            nextStory={nextStoryAfterActive}
+            onOpenStory={(story, startPage = 0) => handleOpenStory(story, startPage)}
+          />
+        )}
 
-      {/* About Developer Modal */}
-      {showDeveloperModal && (
-        <AboutDeveloperModal
-          totalStories={allStories.length}
-          onClose={() => setShowDeveloperModal(false)}
-        />
-      )}
+        {/* About Developer Modal */}
+        {showDeveloperModal && (
+          <AboutDeveloperModal
+            totalStories={allStories.length}
+            onClose={() => setShowDeveloperModal(false)}
+          />
+        )}
 
-      {/* Privacy Policy Modal */}
-      {showPrivacyModal && (
-        <PrivacyPolicyModal onClose={() => setShowPrivacyModal(false)} />
-      )}
+        {/* Privacy Policy Modal */}
+        {showPrivacyModal && (
+          <PrivacyPolicyModal onClose={() => setShowPrivacyModal(false)} />
+        )}
+
+        {/* Global Settings & Customization Modal */}
+        {showSettingsModal && (
+          <AppSettingsModal
+            prefs={appPrefs}
+            totalStories={allStories.length}
+            onChangePrefs={setAppPrefs}
+            onClose={() => setShowSettingsModal(false)}
+          />
+        )}
+      </Suspense>
+      {/* One-tap App Update Banner (shown only when a new version is ready) */}
+      <AppUpdateBanner />
     </div>
   );
 }

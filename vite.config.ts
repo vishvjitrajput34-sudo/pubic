@@ -11,7 +11,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -55,7 +55,6 @@ export default defineConfig(() => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
-          skipWaiting: true,
           clientsClaim: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
@@ -89,12 +88,12 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/src\/assets\/images\/.*\.(jpg|jpeg|png|webp)$/i,
+              urlPattern: /\/src\/assets\/images\/.*\.(jpg|jpeg|png|webp|gif)$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'story-illustrations-cache',
                 expiration: {
-                  maxEntries: 60,
+                  maxEntries: 120,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {

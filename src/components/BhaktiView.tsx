@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import {applySpeechPreferences} from '../lib/appPreferences';
 import {
   Check,
   Copy,
@@ -25,8 +26,9 @@ import {ADSENSE_SLOTS} from '../lib/adsense';
 import {AdUnit} from './AdUnit';
 import {DurgaSaptashatiView} from './DurgaSaptashatiView';
 import {GitaView} from './GitaView';
+import {GranthLibraryView} from './GranthLibraryView';
 
-type BhaktiSubTab = 'gita' | 'saptashati' | 'chalisa' | 'stotra' | 'mantra';
+type BhaktiSubTab = 'gita' | 'granth' | 'saptashati' | 'chalisa' | 'stotra' | 'mantra';
 type MantraFilter = 'all' | 'avahan' | 'navagraha';
 type ReaderScale = 'sm' | 'md' | 'lg';
 
@@ -41,6 +43,7 @@ const SCALE_CLASSES: Record<ReaderScale, {verse: string; prose: string}> = {
 
 const SUB_TABS: Array<{id: BhaktiSubTab; label: string; count?: string}> = [
   {id: 'gita', label: 'गीता', count: '200'},
+  {id: 'granth', label: 'ग्रंथ व वेद', count: '4'},
   {id: 'saptashati', label: 'दुर्गा सप्तशती', count: '13'},
   {id: 'chalisa', label: 'चालीसा', count: '5'},
   {id: 'stotra', label: 'आदित्य स्तोत्र', count: '31'},
@@ -89,12 +92,7 @@ export const BhaktiView: React.FC = () => {
       window.speechSynthesis.cancel();
       const cleaned = text.replace(/\n+/g, ' ').trim();
       const utterance = new SpeechSynthesisUtterance(cleaned);
-      utterance.lang = 'hi-IN';
-      const voice = window.speechSynthesis
-        .getVoices()
-        .find((v) => v.lang.toLowerCase().startsWith('hi'));
-      if (voice) utterance.voice = voice;
-      utterance.rate = 0.86;
+      applySpeechPreferences(utterance, 'hi-IN');
       utterance.onend = () => setSpeakingId((curr) => (curr === id ? null : curr));
       utterance.onerror = () => setSpeakingId((curr) => (curr === id ? null : curr));
       setSpeakingId(id);
@@ -237,6 +235,9 @@ export const BhaktiView: React.FC = () => {
 
       {/* Section 1: Bhagavad Gita (200 Shlokas) */}
       {subTab === 'gita' && <GitaView />}
+
+      {/* Section 1b: Ramayana (7), Bhagavata Mahapuran (12), Devi Bhagavata (12) & 4 Vedas */}
+      {subTab === 'granth' && <GranthLibraryView />}
 
       {/* Section 2: Shri Durga Saptashati Book + Aarti */}
       {subTab === 'saptashati' && <DurgaSaptashatiView />}

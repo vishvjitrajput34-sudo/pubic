@@ -1,5 +1,8 @@
 import React, {useState} from 'react';
-import {Check, MapPin, Share2, X} from 'lucide-react';
+import {Check, Instagram, MapPin, MessageCircle, Share2, X} from 'lucide-react';
+
+const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEw8M2KGGGPhtKvLO2S';
+const INSTAGRAM_URL = 'https://www.instagram.com/singh_vishvjit?cnvx=ZGV5Mm9oeHJ3azBo';
 
 const DEVELOPER_PHOTO = '/assets/aistudio/WhatsApp_Image_2026-12-27_at_1.14.50_AM_f3d7fcaf.jpeg';
 
@@ -141,11 +144,31 @@ export const AboutDeveloperCard: React.FC<AboutDeveloperCardProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <a
+                href={WHATSAPP_CHANNEL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1E8E4B] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#17723C] active:scale-[0.98]"
+              >
+                <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Join WhatsApp Channel</span>
+              </a>
+
+              <a
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C13584] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#A3296E] active:scale-[0.98]"
+              >
+                <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Contact on Instagram</span>
+              </a>
+
               <button
                 type="button"
                 onClick={() => void handleShareApp()}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1A4A43] px-5 py-2.5 text-sm font-semibold text-[#F6F4EF] transition-colors hover:bg-[#133833] active:scale-[0.98] dark:bg-[#E2B459] dark:text-[#101615] dark:hover:bg-[#EBC474] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1A4A43] px-4 py-2.5 text-sm font-semibold text-[#F6F4EF] transition-colors hover:bg-[#133833] active:scale-[0.98] dark:bg-[#E2B459] dark:text-[#101615] dark:hover:bg-[#EBC474] cursor-pointer"
               >
                 {sharedFeedback ? (
                   <>

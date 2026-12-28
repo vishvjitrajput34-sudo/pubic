@@ -16,7 +16,7 @@ export type SvgSceneId =
 
 export type ReaderTheme = 'paper' | 'sepia' | 'night';
 export type ReaderFontSize = 'sm' | 'md' | 'lg' | 'xl';
-export type NavTab = 'library' | 'bhakti' | 'shayari' | 'create' | 'bookmarks';
+export type NavTab = 'library' | 'bhakti' | 'kundli' | 'shayari' | 'create' | 'bookmarks';
 
 export interface StoryPage {
   id: string;

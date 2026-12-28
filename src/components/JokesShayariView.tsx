@@ -1,4 +1,5 @@
 import React, {useCallback, useMemo, useState} from 'react';
+import {applySpeechPreferences} from '../lib/appPreferences';
 import {
   Check,
   Copy,
@@ -148,12 +149,7 @@ export const JokesShayariView: React.FC = () => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(item.text.replace(/\n/g, ' '));
-    utterance.lang = 'hi-IN';
-    const voice = window.speechSynthesis
-      .getVoices()
-      .find((v) => v.lang.toLowerCase().startsWith('hi'));
-    if (voice) utterance.voice = voice;
-    utterance.rate = 0.92;
+    applySpeechPreferences(utterance, 'hi-IN');
     window.speechSynthesis.speak(utterance);
   };
 

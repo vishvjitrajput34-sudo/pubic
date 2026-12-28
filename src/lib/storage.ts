@@ -290,7 +290,9 @@ export async function warmOfflineIllustrations(urls: string[]): Promise<number> 
   for (const url of urls) {
     if (!url || url.startsWith('data:')) continue;
     try {
-      const response = await fetch(url, {cache: 'no-cache'});
+      const existing = await cache.match(url);
+      if (existing) continue;
+      const response = await fetch(url);
       if (response.ok) {
         await cache.put(url, response.clone());
         cachedCount += 1;

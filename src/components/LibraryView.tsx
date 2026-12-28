@@ -9,16 +9,21 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import type {HomeSectionId} from '../lib/appPreferences';
 import type {ReadingProgress, Story, StoryCategory} from '../types';
 import {ADSENSE_SLOTS} from '../lib/adsense';
 import {AdUnit} from './AdUnit';
 import {IllustratedScene} from './IllustratedScene';
+import {PanchangWatchCorner} from './PanchangWatchCorner';
 import {PWAInstallButton} from './PWAInstallButton';
+import {SuvicharBoard} from './SuvicharBoard';
 
 interface LibraryViewProps {
   stories: Story[];
   progressMap: Record<string, ReadingProgress>;
   bookmarkedIds: string[];
+  homeSectionOrder?: HomeSectionId[];
+  hiddenHomeSections?: HomeSectionId[];
   onOpenStory: (story: Story, startPage?: number) => void;
   onToggleBookmark: (storyId: string) => void;
   onCreateNew: () => void;
@@ -58,6 +63,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   stories,
   progressMap,
   bookmarkedIds,
+  homeSectionOrder = ['panchang', 'featured', 'bookshelf'],
+  hiddenHomeSections = [],
   onOpenStory,
   onToggleBookmark,
   onCreateNew,
@@ -69,6 +76,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date>(() => {
+    const t = new Date();
+    return new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  });
+
+  const handleShiftDate = (deltaDays: number) => {
+    setSelectedDate((prev) => new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + deltaDays));
+  };
+
+  const handleResetToday = () => {
+    const t = new Date();
+    setSelectedDate(new Date(t.getFullYear(), t.getMonth(), t.getDate()));
+  };
 
   const hindiCount = useMemo(
     () => stories.filter((s) => s.language === 'hi').length,
@@ -165,37 +185,62 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     ? stories.find((s) => s.id === pendingDeleteId)
     : undefined;
 
-  return (
-    <div className="space-y-10 pb-24 md:pb-12">
-      {/* Featured Spotlight */}
-      {featuredStory && (
+  const renderSection = (sectionId: HomeSectionId) => {
+    if (sectionId === 'panchang') {
+      return (
         <section
+          key="panchang"
+          aria-label="Panchang, watch, calendar and daily suvichar"
+          className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12"
+        >
+          <div className="lg:col-span-5">
+            <PanchangWatchCorner
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+            />
+          </div>
+          <div className="flex flex-col lg:col-span-7">
+            <SuvicharBoard
+              selectedDate={selectedDate}
+              onShiftDay={handleShiftDate}
+              onResetToday={handleResetToday}
+            />
+          </div>
+        </section>
+      );
+    }
+
+    if (sectionId === 'featured') {
+      if (!featuredStory) return null;
+      return (
+        <section
+          key="featured"
           aria-label="Featured story"
           className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5 dark:bg-[#18211F] dark:ring-white/8"
         >
           <div className="grid grid-cols-1 items-stretch md:grid-cols-12">
-            <div className="relative md:col-span-5 lg:col-span-4">
+            <div className="relative md:col-span-5">
               <IllustratedScene
                 src={featuredStory.coverUrl ?? featuredStory.pages[0]?.illustrationUrl}
                 scenePreset={featuredStory.scenePreset ?? featuredStory.pages[0]?.scenePreset}
                 alt={`Cover illustration for ${featuredStory.title}`}
-                className="aspect-[4/3] w-full md:aspect-auto md:h-full md:min-h-[340px]"
+                className="aspect-[4/3] w-full md:aspect-auto md:h-full md:min-h-[260px]"
               />
             </div>
 
-            <div className="flex flex-col justify-between gap-6 p-6 sm:p-8 lg:p-10 md:col-span-7 lg:col-span-8">
-              <div className="space-y-4">
+            <div className="flex flex-col justify-between gap-5 p-6 sm:p-7 md:col-span-7">
+              <div className="space-y-3">
                 <p className="text-xs font-medium text-[#55635F] dark:text-[#9EB0AA]">
                   {featuredProgress && !featuredProgress.completed && featuredProgress.currentPage > 0
                     ? `Continue reading · Page ${featuredProgress.currentPage + 1} of ${featuredStory.pages.length}`
                     : `Featured edition · ${featuredStory.category}`}
                 </p>
 
-                <h1 className="text-[clamp(1.9rem,3.6vw,3rem)] font-semibold leading-[1.12] tracking-tight text-[#17211F] dark:text-[#F0ECE2]">
+                <h1 className="text-[clamp(1.7rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-tight text-[#17211F] dark:text-[#F0ECE2]">
                   {featuredStory.title}
                 </h1>
 
-                <p className="max-w-[60ch] text-[15px] leading-relaxed text-[#45534F] sm:text-base dark:text-[#BDC7C3]">
+                <p className="line-clamp-3 max-w-[56ch] text-[14.5px] leading-relaxed text-[#45534F] sm:text-[15px] dark:text-[#BDC7C3]">
                   {featuredStory.synopsis}
                 </p>
 
@@ -214,7 +259,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 {featuredProgress && featuredProgress.totalPages > 0 && (
                   <div className="space-y-1.5">
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#ECE8DF] dark:bg-[#24312E]">
@@ -248,7 +293,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           : 0
                       )
                     }
-                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#1A4A43] px-6 py-2.5 text-sm font-semibold text-[#F6F4EF] transition-colors hover:bg-[#133833] active:scale-[0.98] dark:bg-[#E2B459] dark:text-[#101615] dark:hover:bg-[#EBC474] whitespace-nowrap cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-accent)] px-5 py-2.5 text-sm font-semibold text-[var(--app-accent-fg)] transition-opacity hover:opacity-90 active:scale-[0.98] whitespace-nowrap cursor-pointer"
                   >
                     <BookOpen className="h-4 w-4 shrink-0" />
                     <span>
@@ -268,10 +313,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </div>
           </div>
         </section>
-      )}
+      );
+    }
 
-      {/* Search & Category Controls */}
-      <section aria-label="Story bookshelf" className="space-y-6">
+    return (
+      <section key="bookshelf" aria-label="Story bookshelf" className="space-y-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-2xl font-semibold tracking-tight text-[#17211F] dark:text-[#F0ECE2]">
@@ -671,6 +717,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         )}
       </section>
+    );
+  };
+
+  const visibleSections = homeSectionOrder.filter((id) => !hiddenHomeSections.includes(id));
+
+  return (
+    <div className="space-y-10 pb-24 md:pb-12">
+      {visibleSections.map((id) => renderSection(id))}
 
       <AdUnit slot={ADSENSE_SLOTS.library} />
 

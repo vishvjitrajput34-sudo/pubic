@@ -1,0 +1,763 @@
+import React, {useCallback, useMemo, useState} from 'react';
+import {
+  Check,
+  Copy,
+  Printer,
+  Share2,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import {BIRTH_CITIES} from '../data/kundliData';
+import {ADSENSE_SLOTS} from '../lib/adsense';
+import {generateKundliReport, type KundliInput, type KundliReport} from '../lib/kundli';
+import {AdUnit} from './AdUnit';
+import {KundliChartSvg} from './KundliChartSvg';
+
+interface JanamKundliViewProps {
+  onOpenBhakti?: () => void;
+}
+
+type ReportTab = 'overview' | 'dasha' | 'predictions' | 'pastlife';
+
+const STORAGE_KEY = 'lanternleaf:savedKundlis';
+
+const loadSavedKundlis = (): KundliInput[] => {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveSavedKundlis = (list: KundliInput[]): void => {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 12)));
+  } catch {
+    // Ignore storage failures
+  }
+};
+
+const REPORT_TABS: Array<{id: ReportTab; label: string}> = [
+  {id: 'overview', label: 'कुंडली व राशि'},
+  {id: 'dasha', label: 'सभी ग्रह व महादशा'},
+  {id: 'predictions', label: 'भविष्यफल व योग'},
+  {id: 'pastlife', label: 'पिछला जन्म व उपाय'},
+];
+
+export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) => {
+  const [name, setName] = useState('');
+  const [dob, setDob] = useState('1998-05-15');
+  const [birthTime, setBirthTime] = useState('06:30');
+  const [birthPlace, setBirthPlace] = useState('खगड़िया (Khagaria)');
+  const [savedProfiles, setSavedProfiles] = useState<KundliInput[]>(loadSavedKundlis);
+  const [report, setReport] = useState<KundliReport | null>(null);
+  const [reportTab, setReportTab] = useState<ReportTab>('overview');
+  const [copied, setCopied] = useState(false);
+
+  const handleGenerate = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!dob) return;
+      const entry: KundliInput = {
+        id: `kundli-${Date.now()}`,
+        name: name.trim() || 'जातक',
+        dob,
+        birthTime: birthTime || '06:00',
+        birthPlace: birthPlace.trim() || 'खगड़िया (Khagaria)',
+      };
+      const generated = generateKundliReport(entry);
+      setReport(generated);
+      setReportTab('overview');
+
+      setSavedProfiles((prev) => {
+        const filtered = prev.filter(
+          (p) =>
+            !(
+              p.name.toLowerCase() === entry.name.toLowerCase() &&
+              p.dob === entry.dob &&
+              p.birthTime === entry.birthTime
+            )
+        );
+        const next = [entry, ...filtered].slice(0, 12);
+        saveSavedKundlis(next);
+        return next;
+      });
+    },
+    [birthPlace, birthTime, dob, name]
+  );
+
+  const handleOpenSaved = useCallback((entry: KundliInput) => {
+    setName(entry.name);
+    setDob(entry.dob);
+    setBirthTime(entry.birthTime);
+    setBirthPlace(entry.birthPlace);
+    setReport(generateKundliReport(entry));
+    setReportTab('overview');
+  }, []);
+
+  const handleDeleteSaved = useCallback((id?: string) => {
+    if (!id) return;
+    setSavedProfiles((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      saveSavedKundlis(next);
+      return next;
+    });
+  }, []);
+
+  const shareSummary = useMemo(() => {
+    if (!report) return '';
+    return [
+      `श्री जन्म कुंडली — ${report.name}`,
+      `जन्म तिथि: ${report.dob} | समय: ${report.birthTime} | स्थान: ${report.resolvedCityNote}`,
+      `लग्न राशि: ${report.lagnaRashi.nameHi} | जन्म राशि: ${report.moonRashi.nameHi} | सूर्य राशि: ${report.sunRashi.nameHi}`,
+      `जन्म नक्षत्र: ${report.moonNakshatra.name} (चरण ${report.moonPada}) | नामाक्षर: ${report.luckyLetter}`,
+      `वर्तमान महादशा: ${report.activeMahadasha.planet} (${report.activeMahadasha.startDateLabel} – ${report.activeMahadasha.endDateLabel})`,
+      `मांगलिक विचार: ${report.manglik.isManglik ? 'हाँ (आंशिक/पारंपरिक)' : 'नहीं (अमांगलिक)'}`,
+      `\nपिछला जन्म संस्कार: ${report.pastLife.title}\n${report.pastLife.insight}`,
+    ].join('\n');
+  }, [report]);
+
+  const handleCopy = useCallback(async () => {
+    if (!shareSummary) return;
+    try {
+      await navigator.clipboard.writeText(shareSummary);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
+  }, [shareSummary]);
+
+  const handleShare = useCallback(async () => {
+    if (!report || !shareSummary) return;
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({title: `${report.name} की जन्म कुंडली`, text: shareSummary});
+        return;
+      } catch {
+        // Cancelled; fall back to copy
+      }
+    }
+    await handleCopy();
+  }, [handleCopy, report, shareSummary]);
+
+  return (
+    <div className="space-y-8 pb-24 md:pb-12">
+      {/* Header + Form Section */}
+      <section className="overflow-hidden rounded-3xl border border-[#DFD6C3] bg-[#FFFDF8] shadow-sm dark:border-[#24322E] dark:bg-[#17201E]">
+        <div className="border-b border-[#EAE2D2] bg-[#FAF5E9] px-6 py-6 sm:px-8 dark:border-[#26322D] dark:bg-[#1C2521]">
+          <p className="text-xs font-semibold tracking-wide text-[#8C5A1E] dark:text-[#E2B459]">
+            वैदिक ज्योतिष · लाहिड़ी अयनांश · 100% ऑफ़लाइन गणना
+          </p>
+          <h1 className="font-display mt-1 text-[clamp(1.75rem,3.2vw,2.45rem)] font-semibold leading-tight text-[#17211F] dark:text-[#F0ECE2]">
+            श्री जन्म कुंडली निर्माण एवं विश्लेषण
+          </h1>
+          <p className="storybook-prose-hi mt-2 max-w-[64ch] text-sm leading-relaxed text-[#4B5955] sm:text-[15px] dark:text-[#B8C4BF]">
+            नाम, जन्म तिथि, समय और जन्म स्थान भरें — पाएँ लग्न व चंद्र कुंडली चक्र, सभी 9 ग्रहों की स्थिति व 120 वर्षीय विंशोत्तरी महादशा, विस्तृत भविष्यफल, मांगलिक व कालसर्प विचार, पिछला जन्म (पूर्व पुण्य) और सरल उपाय।
+          </p>
+        </div>
+
+        <form onSubmit={handleGenerate} className="space-y-5 p-6 sm:p-8">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[#3B4945] dark:text-[#C5CFCC]">
+                पूरा नाम (Name)
+              </span>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="उदाहरण: राहुल कुमार"
+                className="min-h-[44px] w-full rounded-xl border border-[#DFD8C8] bg-white px-3.5 text-sm text-[#17211F] placeholder:text-[#8A9692] focus:border-[#1A4A43] focus:outline-none dark:border-[#2C3A35] dark:bg-[#111817] dark:text-[#F0ECE2] dark:focus:border-[#E2B459]"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[#3B4945] dark:text-[#C5CFCC]">
+                जन्म तिथि (Date of Birth)
+              </span>
+              <input
+                type="date"
+                required
+                value={dob}
+                onChange={(e) => setDob(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-[#DFD8C8] bg-white px-3.5 text-sm tabular-nums text-[#17211F] focus:border-[#1A4A43] focus:outline-none dark:border-[#2C3A35] dark:bg-[#111817] dark:text-[#F0ECE2] dark:focus:border-[#E2B459]"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[#3B4945] dark:text-[#C5CFCC]">
+                जन्म समय (Birth Time)
+              </span>
+              <input
+                type="time"
+                value={birthTime}
+                onChange={(e) => setBirthTime(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-[#DFD8C8] bg-white px-3.5 text-sm tabular-nums text-[#17211F] focus:border-[#1A4A43] focus:outline-none dark:border-[#2C3A35] dark:bg-[#111817] dark:text-[#F0ECE2] dark:focus:border-[#E2B459]"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[#3B4945] dark:text-[#C5CFCC]">
+                जन्म स्थान (Birth Place)
+              </span>
+              <input
+                type="text"
+                list="kundli-birth-cities"
+                value={birthPlace}
+                onChange={(e) => setBirthPlace(e.target.value)}
+                placeholder="शहर चुनें या लिखें..."
+                className="min-h-[44px] w-full rounded-xl border border-[#DFD8C8] bg-white px-3.5 text-sm text-[#17211F] placeholder:text-[#8A9692] focus:border-[#1A4A43] focus:outline-none dark:border-[#2C3A35] dark:bg-[#111817] dark:text-[#F0ECE2] dark:focus:border-[#E2B459]"
+              />
+              <datalist id="kundli-birth-cities">
+                {BIRTH_CITIES.map((city) => (
+                  <option key={`${city.name}-${city.state}`} value={city.name}>
+                    {city.state}
+                  </option>
+                ))}
+              </datalist>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-[#6E7C78] dark:text-[#8E9E99]">
+              यदि सटीक जन्म समय ज्ञात न हो तो सूर्योदय समय (06:00) मानकर भी राशि व दशा देखी जा सकती है।
+            </p>
+            <button
+              type="submit"
+              className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#1A4A43] px-6 text-sm font-semibold text-[#F6F4EF] transition-colors hover:bg-[#133833] cursor-pointer dark:bg-[#E2B459] dark:text-[#101615] dark:hover:bg-[#EBC474]"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>विस्तृत कुंडली बनाएँ</span>
+            </button>
+          </div>
+        </form>
+
+        {/* Saved Profiles (localStorage) */}
+        {savedProfiles.length > 0 && (
+          <div className="border-t border-[#EFE8DA] px-6 py-4 sm:px-8 dark:border-[#24322E]">
+            <p className="mb-2.5 text-xs font-semibold text-[#55635F] dark:text-[#9EB0AA]">
+              सहेजी गई कुंडलियाँ (इस डिवाइस पर)
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {savedProfiles.map((p) => (
+                <div
+                  key={p.id ?? `${p.name}-${p.dob}`}
+                  className="inline-flex items-center overflow-hidden rounded-xl border border-[#DFD8C8] bg-[#FAF8F2] dark:border-[#2C3A35] dark:bg-[#111817]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleOpenSaved(p)}
+                    className="min-h-[38px] px-3 text-xs font-medium text-[#17211F] hover:bg-black/5 cursor-pointer dark:text-[#EAE6DC] dark:hover:bg-white/5"
+                  >
+                    {p.name} · <span className="tabular-nums">{p.dob}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSaved(p.id)}
+                    aria-label={`Remove ${p.name}`}
+                    className="flex min-h-[38px] min-w-[34px] items-center justify-center border-l border-[#DFD8C8] text-[#8C3B32] hover:bg-[#8C3B32]/10 cursor-pointer dark:border-[#2C3A35] dark:text-[#DF877D]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Generated Detailed Report */}
+      {report && (
+        <section
+          aria-label="Detailed Janam Kundli Report"
+          className="overflow-hidden rounded-3xl border border-[#DFD6C3] bg-[#FFFDF8] shadow-sm dark:border-[#24322E] dark:bg-[#17201E]"
+        >
+          {/* Report Header Bar */}
+          <header className="flex flex-col gap-4 border-b border-[#EAE2D2] px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8 dark:border-[#24322E]">
+            <div>
+              <p className="text-xs font-semibold text-[#8C5A1E] dark:text-[#E2B459]">
+                संपूर्ण जन्म पत्रिका · {report.resolvedCityNote}
+              </p>
+              <h2 className="font-display mt-0.5 text-2xl font-semibold text-[#17211F] sm:text-3xl dark:text-[#F0ECE2]">
+                {report.name}
+              </h2>
+              <p className="mt-0.5 text-xs tabular-nums text-[#55635F] dark:text-[#9EB0AA]">
+                जन्म तिथि: {report.dob} · समय: {report.birthTime} · लग्न: {report.lagnaRashi.nameHi} · जन्म राशि: {report.moonRashi.nameHi}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <button
+                type="button"
+                onClick={() => void handleCopy()}
+                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#DFD8C8] bg-white px-3.5 text-xs font-semibold text-[#17211F] cursor-pointer dark:border-[#2C3A35] dark:bg-[#1E2A26] dark:text-[#F0ECE2]"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-[#1A4A43] dark:text-[#E2B459]" />
+                    <span>कॉपी हुआ</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4 text-[#55635F] dark:text-[#9EB0AA]" />
+                    <span>कॉपी</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleShare()}
+                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#DFD8C8] bg-white px-3.5 text-xs font-semibold text-[#17211F] cursor-pointer dark:border-[#2C3A35] dark:bg-[#1E2A26] dark:text-[#F0ECE2]"
+              >
+                <Share2 className="h-3.5 w-3.5 text-[#1A4A43] dark:text-[#E2B459]" />
+                <span>शेयर</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1A4A43] px-3.5 text-xs font-semibold text-[#F6F4EF] cursor-pointer dark:bg-[#E2B459] dark:text-[#101615]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>प्रिंट / PDF</span>
+              </button>
+            </div>
+          </header>
+
+          {/* Report Sub-tabs */}
+          <div className="border-b border-[#EAE2D2] px-6 sm:px-8 print:hidden dark:border-[#24322E]">
+            <div
+              role="tablist"
+              aria-label="Kundli report sections"
+              className="no-scrollbar flex items-center gap-6 overflow-x-auto sm:gap-8"
+            >
+              {REPORT_TABS.map((t) => {
+                const active = reportTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setReportTab(t.id)}
+                    className={`relative min-h-[46px] shrink-0 whitespace-nowrap pb-2.5 pt-2 text-sm font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'text-[#1A4A43] dark:text-[#E2B459]'
+                        : 'text-[#55635F] hover:text-[#17211F] dark:text-[#9EB0AA] dark:hover:text-[#F0ECE2]'
+                    }`}
+                  >
+                    {t.label}
+                    {active && (
+                      <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-[#1A4A43] dark:bg-[#E2B459]" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-8 p-6 sm:p-8">
+            {/* TAB 1: Overview — Charts & Basic Details */}
+            {reportTab === 'overview' && (
+              <div className="space-y-8">
+                {/* Summary Strip */}
+                <div className="grid grid-cols-2 gap-4 rounded-2xl border border-[#EAE2D2] bg-[#FAF5E9] p-5 sm:grid-cols-4 dark:border-[#333B2E] dark:bg-[#1C241E]">
+                  <div>
+                    <p className="text-[11px] font-medium text-[#6E5C3E] dark:text-[#C8B88E]">
+                      लग्न राशि
+                    </p>
+                    <p className="font-display mt-0.5 text-lg font-semibold text-[#17211F] dark:text-[#F4EEDB]">
+                      {report.lagnaRashi.symbol} {report.lagnaRashi.nameHi}
+                    </p>
+                    <p className="text-[11px] text-[#6E5C3E] dark:text-[#C8B88E]">
+                      स्वामी: {report.lagnaRashi.lord}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-medium text-[#6E5C3E] dark:text-[#C8B88E]">
+                      जन्म राशि (चंद्र)
+                    </p>
+                    <p className="font-display mt-0.5 text-lg font-semibold text-[#17211F] dark:text-[#F4EEDB]">
+                      {report.moonRashi.symbol} {report.moonRashi.nameHi}
+                    </p>
+                    <p className="text-[11px] text-[#6E5C3E] dark:text-[#C8B88E]">
+                      स्वामी: {report.moonRashi.lord}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-medium text-[#6E5C3E] dark:text-[#C8B88E]">
+                      जन्म नक्षत्र
+                    </p>
+                    <p className="font-display mt-0.5 text-lg font-semibold text-[#17211F] dark:text-[#F4EEDB]">
+                      {report.moonNakshatra.name}
+                    </p>
+                    <p className="text-[11px] tabular-nums text-[#6E5C3E] dark:text-[#C8B88E]">
+                      चरण {report.moonPada} · नामाक्षर: {report.luckyLetter}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-medium text-[#6E5C3E] dark:text-[#C8B88E]">
+                      वर्तमान महादशा
+                    </p>
+                    <p className="font-display mt-0.5 text-lg font-semibold text-[#8C3B2B] dark:text-[#E2B459]">
+                      {report.activeMahadasha.planet}
+                    </p>
+                    <p className="text-[11px] tabular-nums text-[#6E5C3E] dark:text-[#C8B88E]">
+                      {report.activeMahadasha.startYear}–{report.activeMahadasha.endYear}
+                    </p>
+                  </div>
+                </div>
+
+                {/* North Indian Diamond Charts */}
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                  <KundliChartSvg
+                    title="लग्न कुंडली चक्र (D1)"
+                    subtitle={`लग्न: ${report.lagnaRashi.nameHi} · प्रथम भाव शीर्ष मध्य`}
+                    baseRashiIndex={report.lagnaIndex}
+                    planets={report.planets}
+                  />
+                  <KundliChartSvg
+                    title="चंद्र कुंडली चक्र"
+                    subtitle={`चंद्र राशि: ${report.moonRashi.nameHi} · मन एवं दशा विचार`}
+                    baseRashiIndex={report.moonRashi.index}
+                    planets={report.planets}
+                  />
+                </div>
+
+                {/* Avakhada & Lucky Details */}
+                <div className="space-y-3">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    अवकहड़ा चक्र एवं शुभ संकेत
+                  </h3>
+                  <dl className="grid grid-cols-2 gap-4 rounded-2xl border border-[#EAE2D2] bg-white p-5 text-sm sm:grid-cols-3 lg:grid-cols-4 dark:border-[#24322E] dark:bg-[#111817]">
+                    <div>
+                      <dt className="text-xs text-[#6E7C78]">सूर्य राशि</dt>
+                      <dd className="mt-0.5 font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.sunRashi.nameHi} ({report.sunRashi.nameEn})
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#6E7C78]">गण</dt>
+                      <dd className="mt-0.5 font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.moonNakshatra.gana}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#6E7C78]">योनि</dt>
+                      <dd className="mt-0.5 font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.moonNakshatra.yoni}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#6E7C78]">नाड़ी</dt>
+                      <dd className="mt-0.5 font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.moonNakshatra.nadi}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#6E7C78]">राशि तत्व</dt>
+                      <dd className="mt-0.5 font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.moonRashi.element} ({report.moonRashi.quality})
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#6E7C78]">शुभ रंग</dt>
+                      <dd className="mt-0.5 font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.moonRashi.luckyColor}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#6E7C78]">शुभ वार / अंक</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.moonRashi.luckyDay} · {report.moonRashi.luckyNumber}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#6E7C78]">पारंपरिक शुभ रत्न</dt>
+                      <dd className="mt-0.5 font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.moonRashi.luckyGem}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: All 9 Planets Table & Complete 120-Year Vimshottari Mahadasha */}
+            {reportTab === 'dasha' && (
+              <div className="space-y-8">
+                {/* Active Mahadasha Spotlight */}
+                <div className="rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-5 sm:p-6 dark:border-[#333B2E] dark:bg-[#1C241E]">
+                  <p className="text-xs font-semibold text-[#8C3B2B] dark:text-[#E2B459]">
+                    वर्तमान सक्रिय महादशा ({report.activeMahadasha.startDateLabel} से {report.activeMahadasha.endDateLabel})
+                  </p>
+                  <h3 className="font-display mt-1 text-2xl font-semibold text-[#17211F] dark:text-[#F4EEDB]">
+                    {report.activeMahadasha.planet} की महादशा
+                  </h3>
+                  <p className="storybook-prose-hi mt-2 text-sm leading-relaxed text-[#4E4638] sm:text-[15px] dark:text-[#C8C3B3]">
+                    {report.activeMahadasha.phal}
+                  </p>
+                  <p className="storybook-prose-hi mt-3 border-t border-[#E4D7BD] pt-3 text-xs leading-relaxed text-[#5A4423] dark:border-[#333B2E] dark:text-[#E2B459]">
+                    <span className="font-semibold">महादशा उपाय: </span>
+                    {report.activeMahadasha.remedy}
+                  </p>
+                </div>
+
+                {/* All 9 Planets Vimshottari Mahadasha Timeline */}
+                <div className="space-y-3">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    सभी 9 ग्रहों की विंशोत्तरी महादशा (120 वर्षीय चक्र)
+                  </h3>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    {report.mahadashas.map((m) => {
+                      const isActive = m.status === 'active';
+                      return (
+                        <article
+                          key={`${m.planet}-${m.startYear}`}
+                          className={`rounded-2xl border p-4 space-y-2 ${
+                            isActive
+                              ? 'border-[#1A4A43] bg-[#1A4A43]/6 dark:border-[#E2B459] dark:bg-[#E2B459]/10'
+                              : 'border-[#EAE2D2] bg-white dark:border-[#24322E] dark:bg-[#111817]'
+                          }`}
+                        >
+                          <div className="flex items-baseline justify-between gap-2">
+                            <h4 className="font-display text-lg font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                              {m.planet} महादशा
+                            </h4>
+                            <span
+                              className={`text-[11px] font-semibold ${
+                                isActive
+                                  ? 'text-[#1A4A43] dark:text-[#E2B459]'
+                                  : m.status === 'past'
+                                    ? 'text-[#7A8783]'
+                                    : 'text-[#8C5A1E] dark:text-[#C8B88E]'
+                              }`}
+                            >
+                              {isActive ? 'वर्तमान' : m.status === 'past' ? 'बीत चुकी' : 'आगामी'}
+                            </span>
+                          </div>
+                          <p className="text-xs tabular-nums text-[#55635F] dark:text-[#9EB0AA]">
+                            {m.startDateLabel} – {m.endDateLabel} ({m.years} वर्ष)
+                          </p>
+                          <p className="storybook-prose-hi text-xs leading-relaxed text-[#45534F] dark:text-[#C2CCC8]">
+                            {m.phal}
+                          </p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* All 9 Planets Position Table */}
+                <div className="space-y-3">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    नवग्रह स्थिति तालिका (निरयण लाहिड़ी)
+                  </h3>
+                  <div className="overflow-x-auto rounded-2xl border border-[#EAE2D2] dark:border-[#24322E]">
+                    <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-[#EAE2D2] bg-[#FAF5E9] text-xs font-semibold text-[#5A4C35] dark:border-[#24322E] dark:bg-[#1C241E] dark:text-[#D4C7A6]">
+                          <th className="px-4 py-3">ग्रह</th>
+                          <th className="px-4 py-3">राशि</th>
+                          <th className="px-4 py-3">अंश</th>
+                          <th className="px-4 py-3">भाव (लग्न से)</th>
+                          <th className="px-4 py-3">नक्षत्र / चरण</th>
+                          <th className="px-4 py-3">स्थिति</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EFEAE0] bg-white dark:divide-[#24322E] dark:bg-[#111817]">
+                        {report.planets.map((p) => (
+                          <tr key={p.key}>
+                            <td className="px-4 py-3 font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                              {p.nameHi}
+                            </td>
+                            <td className="px-4 py-3 text-[#3E4C48] dark:text-[#C8D2CE]">
+                              {p.rashiName}
+                            </td>
+                            <td className="px-4 py-3 tabular-nums text-[#3E4C48] dark:text-[#C8D2CE]">
+                              {p.degreeInRashi.toFixed(1)}°
+                            </td>
+                            <td className="px-4 py-3 tabular-nums text-[#3E4C48] dark:text-[#C8D2CE]">
+                              {p.houseFromLagna}वाँ
+                            </td>
+                            <td className="px-4 py-3 text-[#3E4C48] dark:text-[#C8D2CE]">
+                              {p.nakshatraName} ({p.nakshatraPada})
+                            </td>
+                            <td
+                              className={`px-4 py-3 font-semibold ${
+                                p.dignity === 'उच्च' || p.dignity === 'स्वगृही'
+                                  ? 'text-[#1A4A43] dark:text-[#E2B459]'
+                                  : p.dignity === 'नीच'
+                                    ? 'text-[#8C3B2B] dark:text-[#DF877D]'
+                                    : 'text-[#55635F] dark:text-[#9EB0AA]'
+                              }`}
+                            >
+                              {p.dignity}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: Detailed Predictions, Mangal Dosh, Kaal Sarp & Yogas */}
+            {reportTab === 'predictions' && (
+              <div className="space-y-8">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {(
+                    [
+                      {title: 'स्वभाव एवं व्यक्तित्व', text: report.predictions.nature},
+                      {title: 'करियर एवं आजीविका', text: report.predictions.career},
+                      {title: 'धन एवं आर्थिक स्थिति', text: report.predictions.wealth},
+                      {title: 'विवाह एवं पारिवारिक जीवन', text: report.predictions.marriage},
+                      {title: 'स्वास्थ्य एवं जीवन-ऊर्जा', text: report.predictions.health},
+                      {title: 'वर्तमान समय का मार्गदर्शन', text: report.predictions.currentGuidance},
+                    ] as const
+                  ).map((item) => (
+                    <article
+                      key={item.title}
+                      className="space-y-2 rounded-2xl border border-[#EAE2D2] bg-white p-5 dark:border-[#24322E] dark:bg-[#111817]"
+                    >
+                      <h3 className="font-display text-lg font-semibold text-[#1A4A43] dark:text-[#E2B459]">
+                        {item.title}
+                      </h3>
+                      <p className="storybook-prose-hi text-sm leading-relaxed text-[#3D4B47] dark:text-[#C5CFCC]">
+                        {item.text}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+
+                {/* Dosha Checks */}
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <article className="space-y-2 rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-5 dark:border-[#333B2E] dark:bg-[#1C241E]">
+                    <p className="text-xs font-semibold text-[#8C3B2B] dark:text-[#E2B459]">
+                      मांगलिक विचार · {report.manglik.isManglik ? 'उपस्थित (आंशिक/पारंपरिक)' : 'अमांगलिक'}
+                    </p>
+                    <p className="storybook-prose-hi text-sm leading-relaxed text-[#4E4638] dark:text-[#C8C3B3]">
+                      {report.manglik.summary}
+                    </p>
+                  </article>
+
+                  <article className="space-y-2 rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-5 dark:border-[#333B2E] dark:bg-[#1C241E]">
+                    <p className="text-xs font-semibold text-[#8C3B2B] dark:text-[#E2B459]">
+                      कालसर्प योग विचार · {report.kaalSarp.present ? 'संकेत उपस्थित' : 'दोष मुक्त'}
+                    </p>
+                    <p className="storybook-prose-hi text-sm leading-relaxed text-[#4E4638] dark:text-[#C8C3B3]">
+                      {report.kaalSarp.summary}
+                    </p>
+                  </article>
+                </div>
+
+                {/* Positive Yogas */}
+                <div className="space-y-3">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    कुंडली के प्रमुख शुभ योग
+                  </h3>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {report.yogas.map((yoga) => (
+                      <article
+                        key={yoga.title}
+                        className="rounded-2xl border border-[#DCE5DF] bg-[#F3F8F5] p-4 dark:border-[#243B34] dark:bg-[#14231F]"
+                      >
+                        <h4 className="font-display text-base font-semibold text-[#1A4A43] dark:text-[#E2B459]">
+                          {yoga.title}
+                        </h4>
+                        <p className="storybook-prose-hi mt-1 text-xs leading-relaxed text-[#3F514B] sm:text-sm dark:text-[#C2D0CB]">
+                          {yoga.description}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: Past Life (Purva Janma / Ketu) & Simple Remedies */}
+            {reportTab === 'pastlife' && (
+              <div className="space-y-8">
+                <section className="space-y-4 rounded-2xl border border-[#E6DAC2] bg-[#FAF5E9] p-6 sm:p-7 dark:border-[#333B2E] dark:bg-[#1C241E]">
+                  <p className="text-xs font-semibold tracking-wide text-[#8C5A1E] dark:text-[#E2B459]">
+                    पूर्व जन्म व कर्म-संस्कार चिंतन · केतु भाव {report.pastLife.ketuHouse} ({report.pastLife.ketuRashi} राशि)
+                  </p>
+                  <h3 className="font-display text-2xl font-semibold text-[#17211F] dark:text-[#F4EEDB]">
+                    {report.pastLife.title}
+                  </h3>
+                  <p className="storybook-prose-hi text-[15px] leading-relaxed text-[#463F33] dark:text-[#CEC8B6]">
+                    {report.pastLife.insight}
+                  </p>
+                  <p className="storybook-prose-hi border-t border-[#E4D7BD] pt-3 text-sm leading-relaxed text-[#5A4423] dark:border-[#333B2E] dark:text-[#E2B459]">
+                    <span className="font-semibold">इस जन्म का मुख्य कर्म-पाठ: </span>
+                    {report.pastLife.lesson}
+                  </p>
+                </section>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <article className="rounded-2xl border border-[#EAE2D2] bg-white p-5 dark:border-[#24322E] dark:bg-[#111817]">
+                    <h4 className="font-display text-base font-semibold text-[#1A4A43] dark:text-[#E2B459]">
+                      पूर्व पुण्य विश्लेषण (पंचम भाव)
+                    </h4>
+                    <p className="storybook-prose-hi mt-2 text-sm leading-relaxed text-[#45534F] dark:text-[#C2CCC8]">
+                      {report.pastLife.fifthHouseNote}
+                    </p>
+                  </article>
+                  <article className="rounded-2xl border border-[#EAE2D2] bg-white p-5 dark:border-[#24322E] dark:bg-[#111817]">
+                    <h4 className="font-display text-base font-semibold text-[#1A4A43] dark:text-[#E2B459]">
+                      भाग्य एवं गुरु संस्कार (नवम भाव)
+                    </h4>
+                    <p className="storybook-prose-hi mt-2 text-sm leading-relaxed text-[#45534F] dark:text-[#C2CCC8]">
+                      {report.pastLife.ninthHouseNote}
+                    </p>
+                  </article>
+                </div>
+
+                {/* Simple Remedies */}
+                <section className="space-y-4">
+                  <h3 className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    सरल वैदिक उपाय एवं जीवन सुझाव
+                  </h3>
+                  <ul className="space-y-2.5 rounded-2xl border border-[#EAE2D2] bg-white p-5 dark:border-[#24322E] dark:bg-[#111817]">
+                    {report.remedies.map((rem, idx) => (
+                      <li
+                        key={`rem-${idx}`}
+                        className="storybook-prose-hi flex items-start gap-3 text-sm leading-relaxed text-[#3D4B47] dark:text-[#C5CFCC]"
+                      >
+                        <span className="mt-0.5 text-xs font-semibold tabular-nums text-[#8C5A1E] dark:text-[#E2B459]">
+                          {idx + 1}.
+                        </span>
+                        <span>{rem}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {onOpenBhakti && (
+                    <button
+                      type="button"
+                      onClick={onOpenBhakti}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#1A4A43] px-5 text-sm font-semibold text-[#F6F4EF] transition-colors hover:bg-[#133833] cursor-pointer dark:bg-[#E2B459] dark:text-[#101615]"
+                    >
+                      चालीसा, आदित्य स्तोत्र व मंत्र के लिए Bhakti टैब खोलें
+                    </button>
+                  )}
+                </section>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Respectful Transparency Disclaimer */}
+      <p className="text-center text-xs leading-relaxed text-[#6E7C78] dark:text-[#8E9E99]">
+        नोट: यह जन्म कुंडली पारंपरिक वैदिक ज्योतिष एवं लाहिड़ी निरयण अयनांश के आधार पर आपके डिवाइस पर ऑफ़लाइन तैयार की जाती है। ग्रह अंश ~1° तक अनुमानित हैं। इसे आत्मचिंतन व आध्यात्मिक मार्गदर्शन के रूप में पढ़ें — किसी चिकित्सा, कानूनी या वित्तीय निर्णय हेतु विशेषज्ञ की सलाह अवश्य लें।
+      </p>
+
+      <AdUnit slot={ADSENSE_SLOTS.library} />
+    </div>
+  );
+};

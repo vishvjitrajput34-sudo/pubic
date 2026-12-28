@@ -1,4 +1,5 @@
 import React, {useCallback, useMemo, useState} from 'react';
+import {applySpeechPreferences} from '../lib/appPreferences';
 import {
   Check,
   Copy,
@@ -117,12 +118,7 @@ export const GitaView: React.FC = () => {
     window.speechSynthesis.cancel();
     const spoken = `${item.sanskrit.replace(/\n/g, ' ')}। हिंदी भावार्थ। ${item.bhavarth}`;
     const utterance = new SpeechSynthesisUtterance(spoken);
-    utterance.lang = 'hi-IN';
-    const voice = window.speechSynthesis
-      .getVoices()
-      .find((v) => v.lang.toLowerCase().startsWith('hi'));
-    if (voice) utterance.voice = voice;
-    utterance.rate = 0.88;
+    applySpeechPreferences(utterance, 'hi-IN');
     window.speechSynthesis.speak(utterance);
   };
 

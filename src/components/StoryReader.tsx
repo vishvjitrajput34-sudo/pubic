@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {applySpeechPreferences} from '../lib/appPreferences';
 import {
   ArrowLeft,
   Bookmark,
@@ -250,15 +251,7 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
     window.speechSynthesis.cancel();
     const isHindi = story.language === 'hi';
     const utterance = new SpeechSynthesisUtterance(spokenText);
-    utterance.lang = isHindi ? 'hi-IN' : 'en-US';
-    const voices = window.speechSynthesis.getVoices();
-    const preferredVoice = voices.find((v) =>
-      isHindi ? v.lang.toLowerCase().startsWith('hi') : v.lang.toLowerCase().startsWith('en')
-    );
-    if (preferredVoice) {
-      utterance.voice = preferredVoice;
-    }
-    utterance.rate = settings.speechRate;
+    applySpeechPreferences(utterance, isHindi ? 'hi-IN' : 'en-US');
     utterance.onend = () => {
       setIsSpeaking(false);
       setIsPaused(false);

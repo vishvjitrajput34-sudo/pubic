@@ -11,7 +11,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 7,
     "ageRange": "सभी आयु",
     "synopsis": "चावल से डरना शुरू हो गया है , क्यों?- आजकल बहुत से लोग चावल का नाम सुनते ही डरने लगते हैं। कई लोग मानते हैं कि चावल खाने से वजन बढ़ता है,…",
-    "coverUrl": "/src/assets/images/story_banyan_library_1798312512370.jpg",
+    "coverUrl": "/src/assets/images/blogger/1357082555402463153.jpg",
     "spineColor": "#1E4640",
     "createdAt": 1774177826269,
     "pages": [
@@ -51,7 +51,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "एक दिमाग-खा जाने वाला अमीबा जो लगभग हर संक्रमित व्यक्ति की जान ले लेता है",
-    "coverUrl": "/src/assets/images/story_lantern_fox_1798312508759.jpg",
+    "coverUrl": "/src/assets/images/blogger/6937337179762296799.jpg",
     "spineColor": "#3D4F6B",
     "createdAt": 1765253781872,
     "pages": [
@@ -72,7 +72,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 1,
     "ageRange": "सभी आयु",
     "synopsis": "अमेठिया राजपूत, गौड़ राजपूतों की एक प्रमुख शाखा है, जो सूर्यवंशी क्षत्रिय हैं। इस वंश का नाम उत्तर प्रदेश के अमेठी नामक स्थान से उत्पन्न…",
-    "coverUrl": "/src/assets/images/story_banyan_library_1798312512370.jpg",
+    "coverUrl": "/src/assets/images/blogger/3234831798014589207.jpg",
     "spineColor": "#7A4B2A",
     "createdAt": 1761816912884,
     "pages": [
@@ -93,7 +93,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 13,
     "ageRange": "सभी आयु",
     "synopsis": "तलाक के दो महीने बाद,",
-    "coverUrl": "/src/assets/images/story_tea_house_1798312510114.jpg",
+    "coverUrl": "/src/assets/images/blogger/3667976104505684114.jpg",
     "spineColor": "#4F3B5C",
     "createdAt": 1759695780000,
     "pages": [
@@ -151,7 +151,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "राजीव की उम्र जब चालीस के पार पहुंच चुकी थी, तब जाकर उसने अपने ऑफिस में काम करने वाली सहयोगी नेहा से विवाह किया। नेहा एक अनाथ लड़की थी, ज…",
-    "coverUrl": "/src/assets/images/story_sparrow_post_1798312512059.jpg",
+    "coverUrl": "/src/assets/images/blogger/5277171470568267716.jpg",
     "spineColor": "#2E5A4C",
     "createdAt": 1754317680001,
     "pages": [
@@ -179,7 +179,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 12,
     "ageRange": "सभी आयु",
     "synopsis": "एक लड़की की शादी उसकी मर्जी  के खिलाफ एक सिधे",
-    "coverUrl": "/src/assets/images/story_paper_moon_1798312512335.jpg",
+    "coverUrl": "/src/assets/images/blogger/3098701606306352113.jpg",
     "spineColor": "#6E3A32",
     "createdAt": 1754042820001,
     "pages": [
@@ -231,7 +231,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "रोचक बाते जो गांठ बांध लीजिए...*🪢 कन्याओं का विवाह 21 से 25 वे वर्ष तक, और लड़कों का विवाह 25 से 29वें वर्ष की आयु तक हर स्थिति में हो ज…",
-    "coverUrl": "/src/assets/images/story_banyan_library_1798312512370.jpg",
+    "coverUrl": "/src/assets/images/blogger/7843832745787482697.jpg",
     "spineColor": "#1E4640",
     "createdAt": 1731308580000,
     "pages": [
@@ -259,7 +259,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 7,
     "ageRange": "सभी आयु",
     "synopsis": "जब कीर्ति से मेरे व्याह की बात चल रही थी, तो लगता था कि ये वही लड़की है जिसे भगवान ने मेरे लिए बनाया है",
-    "coverUrl": "/src/assets/images/story_sparrow_post_1798312512059.jpg",
+    "coverUrl": "/src/assets/images/blogger/160622306317533683.jpg",
     "spineColor": "#3D4F6B",
     "createdAt": 1720885320001,
     "pages": [
@@ -299,7 +299,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "आहार के नियम भारतीय 12 महीनों में अलग अलग है ।",
-    "coverUrl": "/src/assets/images/story_sparrow_post_1798312512059.jpg",
+    "coverUrl": "/src/assets/images/blogger/994010275661918450.jpg",
     "spineColor": "#7A4B2A",
     "createdAt": 1719938940000,
     "pages": [
@@ -327,7 +327,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 5,
     "ageRange": "सभी आयु",
     "synopsis": "जब मेरी शादी हुई थी तो मेरी उम्र महज 22 साल थी",
-    "coverUrl": "/src/assets/images/story_tea_house_1798312510114.jpg",
+    "coverUrl": "/src/assets/images/blogger/737823613856859046.jpg",
     "spineColor": "#4F3B5C",
     "createdAt": 1718209860000,
     "pages": [
@@ -361,7 +361,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 1,
     "ageRange": "सभी आयु",
     "synopsis": "हर किसी को अपना दोस्त नहीं बनाना चाहिए।  बना भी लिए तो अपनी बाली से मिलाओ but contact नही बनने दो ।",
-    "coverUrl": "/src/assets/images/story_sparrow_post_1798312512059.jpg",
+    "coverUrl": "/src/assets/images/blogger/8205122350924183873.jpg",
     "spineColor": "#2E5A4C",
     "createdAt": 1717321380001,
     "pages": [
@@ -382,7 +382,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 1,
     "ageRange": "सभी आयु",
     "synopsis": "प्रयागराज में रह रहें सतीश को आज बाबूजी का फोन आया था। बोल रहे थे \"अब हमारी सामर्थ्य नहीं कि तुमको घर से पइसा भेज सकें। अब कर्ज भी किससे…",
-    "coverUrl": "/src/assets/images/story_banyan_library_1798312512370.jpg",
+    "coverUrl": "/src/assets/images/blogger/9115069567133534543.jpg",
     "spineColor": "#6E3A32",
     "createdAt": 1689878040001,
     "pages": [
@@ -403,7 +403,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "पराया घर",
-    "coverUrl": "/src/assets/images/panchatantra_greedy_dog_1798315830594.jpg",
+    "coverUrl": "/src/assets/images/blogger/3730083240513862558.jpg",
     "spineColor": "#1E4640",
     "createdAt": 1687494180001,
     "pages": [
@@ -424,7 +424,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 5,
     "ageRange": "सभी आयु",
     "synopsis": "पापा आफिस में पहुंचे ही थे कि स्कूल से फोन आया!",
-    "coverUrl": "/src/assets/images/story_banyan_library_1798312512370.jpg",
+    "coverUrl": "/src/assets/images/blogger/5752063033563634649.jpg",
     "spineColor": "#3D4F6B",
     "createdAt": 1683568500001,
     "pages": [
@@ -458,7 +458,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "यदि हमारे पूर्वजो को हवाई जहाज बनाना नहीं आता, तो हमारे पास \"विमान\" शब्द भी नहीं होता।",
-    "coverUrl": "/src/assets/images/panchatantra_lion_rabbit_1798315830266.jpg",
+    "coverUrl": "/src/assets/images/blogger/825777382917861705.jpg",
     "spineColor": "#7A4B2A",
     "createdAt": 1675354500001,
     "pages": [
@@ -479,7 +479,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 1,
     "ageRange": "सभी आयु",
     "synopsis": "कल मैंने 750 रु किलो की दर से घी लिया।",
-    "coverUrl": "/src/assets/images/panchatantra_doves_unity_1798315829247.jpg",
+    "coverUrl": "/src/assets/images/blogger/222371060986366488.jpg",
     "spineColor": "#4F3B5C",
     "createdAt": 1674142500001,
     "pages": [
@@ -500,7 +500,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "भारतीय होने पर हमें क्यों गर्व होना चाहिये....?",
-    "coverUrl": "/src/assets/images/panchatantra_monkey_croc_1798315831368.jpg",
+    "coverUrl": "/src/assets/images/blogger/3309443594873358513.jpg",
     "spineColor": "#2E5A4C",
     "createdAt": 1670069880001,
     "pages": [
@@ -528,7 +528,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "सनातन ग्रंथ में मौजूद है , सातों महादेश का रहस्य ।",
-    "coverUrl": "/src/assets/images/panchatantra_peacock_crane_1798315832563.jpg",
+    "coverUrl": "/src/assets/images/blogger/6542235962859079909.jpg",
     "spineColor": "#6E3A32",
     "createdAt": 1670069820001,
     "pages": [
@@ -549,7 +549,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "एक तालाब में एक मछली रहती थी और पास में ही एक बगुला..",
-    "coverUrl": "/src/assets/images/panchatantra_hare_tortoise_1798315831642.jpg",
+    "coverUrl": "/src/assets/images/blogger/4016175991939961837.jpg",
     "spineColor": "#1E4640",
     "createdAt": 1669355520001,
     "pages": [
@@ -570,7 +570,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 6,
     "ageRange": "सभी आयु",
     "synopsis": "क्यों रखना चाहिए चोटी । इसके क्या है फायदे । जरूर पढ़े",
-    "coverUrl": "/src/assets/images/panchatantra_greedy_dog_1798315830594.jpg",
+    "coverUrl": "/src/assets/images/blogger/644275011311786889.jpg",
     "spineColor": "#3D4F6B",
     "createdAt": 1668940800001,
     "pages": [
@@ -610,7 +610,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "गायत्री शिखा बंधन क्या है?",
-    "coverUrl": "/src/assets/images/story_banyan_library_1798312512370.jpg",
+    "coverUrl": "/src/assets/images/blogger/1330135344921409287.jpg",
     "spineColor": "#7A4B2A",
     "createdAt": 1667748120001,
     "pages": [
@@ -631,7 +631,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "जानिए क्यों मनाया जाता है छठ, क्या है इसका पौराणिक महत्व",
-    "coverUrl": "/src/assets/images/panchatantra_lion_rabbit_1798315830266.jpg",
+    "coverUrl": "/src/assets/images/blogger/4621013307602110314.jpg",
     "spineColor": "#4F3B5C",
     "createdAt": 1667129400001,
     "pages": [
@@ -659,7 +659,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "पुरातन काल की तकनीक वा ज्ञान आजसे उन्नत था,,",
-    "coverUrl": "/src/assets/images/panchatantra_doves_unity_1798315829247.jpg",
+    "coverUrl": "/src/assets/images/blogger/7309714134003984029.jpg",
     "spineColor": "#2E5A4C",
     "createdAt": 1667031240001,
     "pages": [
@@ -687,7 +687,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "इस चित्र में श्रीकृष्ण जी का पैर युद्ध करते समय उनकी पत्नी सत्यभामा के पैर में क्यों है ?",
-    "coverUrl": "/src/assets/images/panchatantra_monkey_croc_1798315831368.jpg",
+    "coverUrl": "/src/assets/images/blogger/3731926385464607108.jpg",
     "spineColor": "#6E3A32",
     "createdAt": 1666972920001,
     "pages": [
@@ -708,7 +708,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "स्कंदमाता की कथा",
-    "coverUrl": "/src/assets/images/panchatantra_peacock_crane_1798315832563.jpg",
+    "coverUrl": "/src/assets/images/blogger/5476458475786250078.jpg",
     "spineColor": "#1E4640",
     "createdAt": 1664643000001,
     "pages": [
@@ -729,7 +729,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "करपदमाभ्यामक्षमालाकमण्डलू।",
-    "coverUrl": "/src/assets/images/panchatantra_hare_tortoise_1798315831642.jpg",
+    "coverUrl": "/src/assets/images/blogger/1623630036585436891.jpg",
     "spineColor": "#3D4F6B",
     "createdAt": 1663576920001,
     "pages": [
@@ -757,7 +757,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "वन्दे वाशितलाभाय चन्द्रार्धकृतशेखराम्।",
-    "coverUrl": "/src/assets/images/panchatantra_greedy_dog_1798315830594.jpg",
+    "coverUrl": "/src/assets/images/blogger/1372879210028424424.jpg",
     "spineColor": "#7A4B2A",
     "createdAt": 1663576620001,
     "pages": [
@@ -785,7 +785,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 4,
     "ageRange": "सभी आयु",
     "synopsis": "पति पत्नी आने वाले त्योहार की ख़रीदारी को लेकर बहुत जल्दीबाजी में थे...",
-    "coverUrl": "/src/assets/images/story_tea_house_1798312510114.jpg",
+    "coverUrl": "/src/assets/images/blogger/8998109687752610729.jpg",
     "spineColor": "#4F3B5C",
     "createdAt": 1633181340001,
     "pages": [
@@ -813,7 +813,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 11,
     "ageRange": "सभी आयु",
     "synopsis": "गणेश चतुर्थी की 4 पौराणिक एवं प्रचलित कथाएं : व्रत में सुनने से दूर होंगे सारे संकट, मिलेगा अपार सुख।",
-    "coverUrl": "/src/assets/images/panchatantra_lion_rabbit_1798315830266.jpg",
+    "coverUrl": "/src/assets/images/blogger/5230594961955527225.jpg",
     "spineColor": "#2E5A4C",
     "createdAt": 1631010360001,
     "pages": [
@@ -865,7 +865,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "हरितालिका तीज की पूरी जानकारी तथा बरत कथा।",
-    "coverUrl": "/src/assets/images/panchatantra_doves_unity_1798315829247.jpg",
+    "coverUrl": "/src/assets/images/blogger/3859520159653498425.jpg",
     "spineColor": "#6E3A32",
     "createdAt": 1631009520001,
     "pages": [
@@ -886,7 +886,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 7,
     "ageRange": "All ages",
     "synopsis": "Best Techniques for a Successful Job Interview",
-    "coverUrl": "/src/assets/images/story_clockwork_whale_1798312511020.jpg",
+    "coverUrl": "/src/assets/images/blogger/6807872409951603508.jpg",
     "spineColor": "#1E4640",
     "createdAt": 1630487940001,
     "pages": [
@@ -932,7 +932,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "सोने की चिड़िया",
-    "coverUrl": "/src/assets/images/panchatantra_peacock_crane_1798315832563.jpg",
+    "coverUrl": "/src/assets/images/blogger/5097751391734569655.jpg",
     "spineColor": "#3D4F6B",
     "createdAt": 1626417660001,
     "pages": [
@@ -960,7 +960,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "कौवों और उल्लुओं की शत्रुता बड़ी पुरानी है। मगर कितनी पुरानी और क्यों है इसका विचार कम ही लोगों ने किया अथवा करना चाहा।",
-    "coverUrl": "/src/assets/images/panchatantra_hare_tortoise_1798315831642.jpg",
+    "coverUrl": "/src/assets/images/blogger/8327501728082017878.jpg",
     "spineColor": "#7A4B2A",
     "createdAt": 1617096960001,
     "pages": [
@@ -981,7 +981,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "किसी जंगल में चार चोर रहते थे। वे चारों मिलकर चोरी करते और जो भी सामान उनके हाथ लगता उसे आपस में बराबर-बराबर बाँट लेते थे। वैसे तो वे चार…",
-    "coverUrl": "/src/assets/images/panchatantra_greedy_dog_1798315830594.jpg",
+    "coverUrl": "/src/assets/images/blogger/6543826615626609351.jpg",
     "spineColor": "#4F3B5C",
     "createdAt": 1616997720001,
     "pages": [
@@ -1009,7 +1009,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 17,
     "ageRange": "सभी आयु",
     "synopsis": "कर्ण कुंती का पुत्र था| पाण्डु के साथ कुंती का विवाह होने से पहले ही इसका जन्म हो चुका था| लोक-लज्जा के कारण उसने यह भेद किसी को नहीं बता…",
-    "coverUrl": "/src/assets/images/story_banyan_library_1798312512370.jpg",
+    "coverUrl": "/src/assets/images/blogger/8790639323722311122.jpg",
     "spineColor": "#2E5A4C",
     "createdAt": 1616731800001,
     "pages": [
@@ -1079,7 +1079,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "बादशाह अकबर बीरबल से अकसर अजीब सवाल तो पूछते ही थे लेकिन एक दिन उन्होंने बीरबल को छकाने की एक तरकीब खोज निकाली। उन्होंने अपनी बेशकीमती अं…",
-    "coverUrl": "/src/assets/images/panchatantra_lion_rabbit_1798315830266.jpg",
+    "coverUrl": "/src/assets/images/blogger/298449938228878928.jpg",
     "spineColor": "#6E3A32",
     "createdAt": 1616657280001,
     "pages": [
@@ -1100,7 +1100,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "Shani Sade Sati: ज्योतिष शास्त्र में शनि ग्रह को बहुत ही अहम माना गया है। कुंडली में शनि के शुभ भाव में रहने पर जातक को जीवन की तमाम सुख-…",
-    "coverUrl": "/src/assets/images/panchatantra_doves_unity_1798315829247.jpg",
+    "coverUrl": "/src/assets/images/blogger/5306359356280789427.jpg",
     "spineColor": "#1E4640",
     "createdAt": 1616653560001,
     "pages": [
@@ -1121,7 +1121,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "हिंदुओं की प्रातीन पवित्र तीर्थस्थल अयोध्या भारत के उत्तर प्रदेश राज्य  का एक अति प्राचीन धार्मिक नगर है. यह नगर पवित्र सरयू नदि के तट पर…",
-    "coverUrl": "/src/assets/images/panchatantra_monkey_croc_1798315831368.jpg",
+    "coverUrl": "/src/assets/images/blogger/3195800604162267253.jpg",
     "spineColor": "#3D4F6B",
     "createdAt": 1596615660001,
     "pages": [
@@ -1149,7 +1149,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "बीजिंग  एजेंसी चीन में पालतू कुत्तों की संख्या में बेतहाशा बढ़ोतरी ने तमाम  गंभीर सामाजिक समस्याएं खड़ी कर दी हैं। पालतू कुत्तों की तादाद…",
-    "coverUrl": "/src/assets/images/story_sparrow_post_1798312512059.jpg",
+    "coverUrl": "/src/assets/images/blogger/3280898621211406216.jpg",
     "spineColor": "#7A4B2A",
     "createdAt": 1596271380000,
     "pages": [
@@ -1177,7 +1177,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 1,
     "ageRange": "सभी आयु",
     "synopsis": "जुआ खेलना कितनी बुरी बात है ना. अब इस आरोप में अगर किसी को पुलिस  गिरफ्तार करती है तो लोग कहते हैं कि सही किया. ये आदत ही इतनी बुरी है,…",
-    "coverUrl": "/src/assets/images/story_banyan_library_1798312512370.jpg",
+    "coverUrl": "/src/assets/images/blogger/8358030456073116199.jpg",
     "spineColor": "#4F3B5C",
     "createdAt": 1595859420001,
     "pages": [
@@ -1198,7 +1198,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "गढ़वा जिले के मेराल प्रखंड में एक खानाबदोश युवक को तोते के चक्कर में  पेड़ की खोह में हाथ डालना इतना महंगा पड़ा कि वह इसे जीवनभर नहीं भूल…",
-    "coverUrl": "/src/assets/images/story_lantern_fox_1798312508759.jpg",
+    "coverUrl": "/src/assets/images/blogger/5467979463994694203.jpg",
     "spineColor": "#2E5A4C",
     "createdAt": 1595858940004,
     "pages": [
@@ -1219,7 +1219,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 19,
     "ageRange": "सभी आयु",
     "synopsis": "मौर्य साम्राज्य के संस्थापक चन्द्रगुप्त मौर्य इतिहास के उन महान  योद्धाओं में से एक थे, जिन्होंने भारतीय इतिहास को गौरवमयी बनाने में अपना…",
-    "coverUrl": "/src/assets/images/story_banyan_library_1798312512370.jpg",
+    "coverUrl": "/src/assets/images/baba_history_fort_1798485855159.jpg",
     "spineColor": "#6E3A32",
     "createdAt": 1595858640002,
     "pages": [
@@ -1301,7 +1301,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "लॉकडाउन में मुनियांदी को भारी आर्थिक दिक्कत का सामना करना पड़ा. उसने  लक्ष्मी गाय को 20,000 रुपए में बेच दिया. गाय को ले जाने के लिए मिनी…",
-    "coverUrl": "/src/assets/images/story_tea_house_1798312510114.jpg",
+    "coverUrl": "/src/assets/images/blogger/5365988431048691119.jpg",
     "spineColor": "#1E4640",
     "createdAt": 1594962960000,
     "pages": [
@@ -1322,7 +1322,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 7,
     "ageRange": "सभी आयु",
     "synopsis": "महात्मा गौतम बुद्ध",
-    "coverUrl": "/src/assets/images/panchatantra_doves_unity_1798315829247.jpg",
+    "coverUrl": "/src/assets/images/blogger/1679988805292806716.jpg",
     "spineColor": "#3D4F6B",
     "createdAt": 1594804620001,
     "pages": [
@@ -1362,7 +1362,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "संत की सीख",
-    "coverUrl": "/src/assets/images/panchatantra_monkey_croc_1798315831368.jpg",
+    "coverUrl": "/src/assets/images/poem_banyan_dawn_1798323064607.jpg",
     "spineColor": "#7A4B2A",
     "createdAt": 1594544700003,
     "pages": [
@@ -1383,7 +1383,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 4,
     "ageRange": "सभी आयु",
     "synopsis": "वीरपुर राज्य एक सुखी संपन्न राज्य था।  लोग मेहनती, बहादुर और देशभक्त थे। राजा महेंद्र सिंह स्वयं एक कुशल योद्धा  थे। उनकी राजधानी एक किले…",
-    "coverUrl": "/src/assets/images/panchatantra_peacock_crane_1798315832563.jpg",
+    "coverUrl": "/src/assets/images/blogger/5221315760283367873.jpg",
     "spineColor": "#4F3B5C",
     "createdAt": 1594196580001,
     "pages": [
@@ -1411,7 +1411,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 13,
     "ageRange": "सभी आयु",
     "synopsis": "भगवान शिव अर्थात पार्वती के पति शंकर जिन्हें महादेव, भोलेनाथ, आदिनाथ आदि कहा जाता है, उनके बारे में यहां प्रस्तुत हैं 35 रहस्य।",
-    "coverUrl": "/src/assets/images/panchatantra_hare_tortoise_1798315831642.jpg",
+    "coverUrl": "/src/assets/images/blogger/7770652222222909107.jpg",
     "spineColor": "#2E5A4C",
     "createdAt": 1594118160000,
     "pages": [
@@ -1469,7 +1469,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 6,
     "ageRange": "सभी आयु",
     "synopsis": "सोमवार की व्रत कथा",
-    "coverUrl": "/src/assets/images/panchatantra_greedy_dog_1798315830594.jpg",
+    "coverUrl": "/src/assets/images/blogger/324845808532061356.gif",
     "spineColor": "#6E3A32",
     "createdAt": 1594022340000,
     "pages": [
@@ -1503,7 +1503,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 18,
     "ageRange": "सभी आयु",
     "synopsis": "💫💫 मीठी छुरी💫💫",
-    "coverUrl": "/src/assets/images/story_tea_house_1798312510114.jpg",
+    "coverUrl": "/src/assets/images/blogger/1197110238357793339.jpg",
     "spineColor": "#1E4640",
     "createdAt": 1593946260001,
     "pages": [
@@ -1573,7 +1573,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 15,
     "ageRange": "सभी आयु",
     "synopsis": "💥💥पतिहंत्री💥💥",
-    "coverUrl": "/src/assets/images/story_sparrow_post_1798312512059.jpg",
+    "coverUrl": "/src/assets/images/blogger/1691559250343691148.jpg",
     "spineColor": "#3D4F6B",
     "createdAt": 1593943860002,
     "pages": [
@@ -1637,7 +1637,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 8,
     "ageRange": "सभी आयु",
     "synopsis": "आज ही क्यों नहीं ?",
-    "coverUrl": "/src/assets/images/panchatantra_doves_unity_1798315829247.jpg",
+    "coverUrl": "/src/assets/images/blogger/7035735007040884790.jpg",
     "spineColor": "#7A4B2A",
     "createdAt": 1593855000002,
     "pages": [
@@ -1671,7 +1671,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 5,
     "ageRange": "सभी आयु",
     "synopsis": "सच्चे प्यार की लव स्टोरी",
-    "coverUrl": "/src/assets/images/story_tea_house_1798312510114.jpg",
+    "coverUrl": "/src/assets/images/blogger/4359564533103155820.jpg",
     "spineColor": "#4F3B5C",
     "createdAt": 1593765780002,
     "pages": [
@@ -1699,7 +1699,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 2,
     "ageRange": "सभी आयु",
     "synopsis": "|ज़िन्दगी के पत्थर, कंकड़ और रेत|",
-    "coverUrl": "/src/assets/images/panchatantra_peacock_crane_1798315832563.jpg",
+    "coverUrl": "/src/assets/images/blogger/2555968075880194564.jpg",
     "spineColor": "#2E5A4C",
     "createdAt": 1593764520000,
     "pages": [
@@ -1720,7 +1720,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 5,
     "ageRange": "सभी आयु",
     "synopsis": "बहुत सारे लड़के होते हैं जो चाहते हैं कि उनकी भी कोई गर्लफ्रेंड हो। लेकिन जैसे ही लड़कियों से बात करने की बारी आती है तो उनको झिझक महसूस…",
-    "coverUrl": "/src/assets/images/story_paper_moon_1798312512335.jpg",
+    "coverUrl": "/src/assets/images/blogger/595649967443851968.jpg",
     "spineColor": "#6E3A32",
     "createdAt": 1593676200001,
     "pages": [
@@ -1754,7 +1754,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 4,
     "ageRange": "सभी आयु",
     "synopsis": "रणधीर अपनी पत्नी से बहुत ही प्यार करता था | क्यों न करता उसकी पत्नी  बहुत ही सुन्दर थी , उससे ज्यादा सुन्दर और लंबे उसके बाल थे | रणधीर ए…",
-    "coverUrl": "/src/assets/images/panchatantra_greedy_dog_1798315830594.jpg",
+    "coverUrl": "/src/assets/images/blogger/3029429820405003708.jpg",
     "spineColor": "#1E4640",
     "createdAt": 1593611400002,
     "pages": [
@@ -1782,7 +1782,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 3,
     "ageRange": "सभी आयु",
     "synopsis": "एक बार, एक चरवाहा लड़का रहता था जो पहाड़ी पर भेड़ के झुंड को देखकर ऊब गया था। खुद को खुश करने के लिए, वह चिल्लाया, \"भेड़िया! भेड़िया! भेड…",
-    "coverUrl": "/src/assets/images/story_banyan_library_1798312512370.jpg",
+    "coverUrl": "/src/assets/images/blogger/2630280811270180715.jpg",
     "spineColor": "#3D4F6B",
     "createdAt": 1593591780002,
     "pages": [
@@ -1810,7 +1810,7 @@ export const BLOGGER_STORIES: Story[] = [
     "readMinutes": 4,
     "ageRange": "सभी आयु",
     "synopsis": "कहानी : कैसे आया जूता",
-    "coverUrl": "/src/assets/images/panchatantra_lion_rabbit_1798315830266.jpg",
+    "coverUrl": "/src/assets/images/blogger/3869773855958998103.png",
     "spineColor": "#7A4B2A",
     "createdAt": 1558832520005,
     "pages": [

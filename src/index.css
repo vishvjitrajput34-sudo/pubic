@@ -17,9 +17,103 @@
   --color-ochre-soft: #E2B459;
 }
 
+:root {
+  --app-bg: #F6F4EF;
+  --app-surface: #FFFFFF;
+  --app-border: #E2DCD0;
+  --app-ink: #17211F;
+  --app-muted: #55635F;
+  --app-accent: #1A4A43;
+  --app-accent-fg: #F6F4EF;
+}
+
+:root[data-theme="midnight"],
+.dark {
+  --app-bg: #101615;
+  --app-surface: #18211F;
+  --app-border: #24322E;
+  --app-ink: #EAE6DC;
+  --app-muted: #9EB0AA;
+  --app-accent: #E2B459;
+  --app-accent-fg: #101615;
+}
+
+:root[data-theme="saffron"] {
+  --app-bg: #FBF2E3;
+  --app-surface: #FFFDF8;
+  --app-border: #E6D3B3;
+  --app-ink: #2D1C10;
+  --app-muted: #6E513A;
+  --app-accent: #9A4212;
+  --app-accent-fg: #FFFDF8;
+}
+
+:root[data-theme="forest"] {
+  --app-bg: #EEF4F1;
+  --app-surface: #FFFFFF;
+  --app-border: #D1DFD8;
+  --app-ink: #13241F;
+  --app-muted: #4C635B;
+  --app-accent: #1D5B4C;
+  --app-accent-fg: #F4F9F6;
+}
+
+:root[data-theme="sepia"] {
+  --app-bg: #EFE7D6;
+  --app-surface: #FBF6EC;
+  --app-border: #DCD0B8;
+  --app-ink: #2C2117;
+  --app-muted: #6A5745;
+  --app-accent: #6F4A23;
+  --app-accent-fg: #FBF6EC;
+}
+
+:root[data-font="literary"] {
+  --font-serif: "Fraunces", "Noto Serif Devanagari", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root[data-font="noto-serif"] {
+  --font-serif: "Noto Serif Devanagari", Georgia, serif;
+  --font-sans: "Noto Serif Devanagari", Georgia, serif;
+}
+
+:root[data-font="noto-sans"] {
+  --font-serif: "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif;
+  --font-sans: "Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif;
+}
+
+:root[data-font="classic"] {
+  --font-serif: Georgia, "Times New Roman", "Noto Serif Devanagari", serif;
+  --font-sans: Georgia, "Times New Roman", "Noto Serif Devanagari", serif;
+}
+
+:root[data-font="mono"] {
+  --font-serif: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root[data-font-scale="sm"] {
+  font-size: 14.5px;
+}
+
+:root[data-font-scale="md"] {
+  font-size: 16px;
+}
+
+:root[data-font-scale="lg"] {
+  font-size: 17.5px;
+}
+
+:root[data-font-scale="xl"] {
+  font-size: 19px;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
+    background-color: var(--app-bg);
+    color: var(--app-ink);
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }

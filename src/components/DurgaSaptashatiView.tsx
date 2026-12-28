@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {applySpeechPreferences} from '../lib/appPreferences';
 import {
   BookOpen,
   Check,
@@ -120,12 +121,7 @@ export const DurgaSaptashatiView: React.FC = () => {
       window.speechSynthesis.cancel();
       const cleaned = text.replace(/\n+/g, ' ').trim();
       const utterance = new SpeechSynthesisUtterance(cleaned);
-      utterance.lang = 'hi-IN';
-      const voice = window.speechSynthesis
-        .getVoices()
-        .find((v) => v.lang.toLowerCase().startsWith('hi'));
-      if (voice) utterance.voice = voice;
-      utterance.rate = 0.86;
+      applySpeechPreferences(utterance, 'hi-IN');
       utterance.onend = () => setSpeakingId((curr) => (curr === id ? null : curr));
       utterance.onerror = () => setSpeakingId((curr) => (curr === id ? null : curr));
       setSpeakingId(id);
