@@ -25,6 +25,8 @@ export interface PlanetPosition {
   longitude: number; // sidereal 0..360
   rashiIndex: number; // 0..11
   rashiName: string;
+  navamsaRashiIndex: number; // 0..11 (D9)
+  navamsaRashiName: string;
   degreeInRashi: number; // 0..30
   houseFromLagna: number; // 1..12
   houseFromMoon: number; // 1..12
@@ -39,11 +41,31 @@ export interface MahadashaEntry {
   years: number;
   startYear: number;
   endYear: number;
+  startMs: number;
+  endMs: number;
   startDateLabel: string;
   endDateLabel: string;
   status: 'past' | 'active' | 'future';
   phal: string;
   remedy: string;
+}
+
+export interface AntardashaEntry {
+  planet: string;
+  months: number;
+  startDateLabel: string;
+  endDateLabel: string;
+  status: 'past' | 'active' | 'future';
+}
+
+export interface BhavaPhalEntry {
+  house: number;
+  nameHi: string;
+  karakaHi: string;
+  rashiName: string;
+  lord: string;
+  planetsHere: string[];
+  summaryHi: string;
 }
 
 export interface KundliReport {
@@ -53,17 +75,46 @@ export interface KundliReport {
   birthTime: string;
   birthPlace: string;
   resolvedCityNote: string;
+  lat: number;
+  lon: number;
+  ayanamshaDeg: number;
   generatedAt: number;
   lagnaIndex: number;
+  navamsaLagnaIndex: number;
   lagnaRashi: RashiMeta;
+  navamsaLagnaRashi: RashiMeta;
   moonRashi: RashiMeta;
   sunRashi: RashiMeta;
   moonNakshatra: NakshatraMeta;
   moonPada: number;
   luckyLetter: string;
+  birthPanchang: {
+    vara: string;
+    tithi: string;
+    paksha: string;
+    yoga: string;
+    karana: string;
+    ayanamshaLabel: string;
+    coordinatesLabel: string;
+  };
+  avakhada: {
+    varna: string;
+    vashya: string;
+    paya: string;
+    nakshatraLord: string;
+    ishtaDevta: string;
+    luckyDirection: string;
+    rudraksha: string;
+    beejMantra: string;
+    bhagyodayaYears: string;
+  };
   planets: PlanetPosition[];
+  navamsaPlanets: PlanetPosition[];
   mahadashas: MahadashaEntry[];
   activeMahadasha: MahadashaEntry;
+  activeAntardashas: AntardashaEntry[];
+  activeAntardasha: AntardashaEntry;
+  bhavaPhal: BhavaPhalEntry[];
   manglik: {
     isManglik: boolean;
     marsHouse: number;
@@ -71,6 +122,12 @@ export interface KundliReport {
   };
   kaalSarp: {
     present: boolean;
+    summary: string;
+  };
+  sadeSati: {
+    status: 'active' | 'dhaiya' | 'free';
+    phaseLabel: string;
+    currentSaturnRashi: string;
     summary: string;
   };
   yogas: Array<{title: string; description: string}>;
@@ -85,10 +142,12 @@ export interface KundliReport {
   };
   predictions: {
     nature: string;
+    education: string;
     career: string;
     wealth: string;
     marriage: string;
     health: string;
+    fortuneYears: string;
     currentGuidance: string;
   };
   remedies: string[];
@@ -118,7 +177,6 @@ const solveKepler = (Mrad: number, e: number): number => {
   return E;
 };
 
-// Geocentric ecliptic longitude from simple orbital elements relative to Earth
 const planetHelioPos = (
   d: number,
   a: number,
@@ -150,12 +208,10 @@ const planetHelioPos = (
 const computePlanetaryTropicalLongitudes = (jd: number) => {
   const d = jd - 2451545.0;
 
-  // Sun (Meeus low-precision)
   const gSun = mod360(357.529 + 0.98560028 * d);
   const qSun = mod360(280.459 + 0.98564736 * d);
   const sunLon = mod360(qSun + 1.915 * Math.sin(gSun * DEG_TO_RAD) + 0.02 * Math.sin(2 * gSun * DEG_TO_RAD));
 
-  // Moon (main Meeus terms)
   const lM = mod360(218.316 + 13.176396 * d);
   const mM = mod360(134.963 + 13.064993 * d);
   const fM = mod360(93.272 + 13.22935 * d);
@@ -170,19 +226,15 @@ const computePlanetaryTropicalLongitudes = (jd: number) => {
       0.114 * Math.sin(2 * fM * DEG_TO_RAD)
   );
 
-  // Earth heliocentric coordinates (J2000 elements)
   const earth = planetHelioPos(d, 1.000001, 0.016709, 0.0, 0.0, 102.937, 357.529, 0.98560028);
-
   const geoLon = (p: {x: number; y: number}) => mod360(Math.atan2(p.y - earth.y, p.x - earth.x) * RAD_TO_DEG);
 
-  // Planets J2000 elements (approximate, accurate ~1° for Vedic Rashi & Dasha charts)
   const mercury = planetHelioPos(d, 0.387098, 0.20563, 7.005, 48.331, 29.124, 174.795, 4.09233445);
   const venus = planetHelioPos(d, 0.723332, 0.006772, 3.3947, 76.68, 54.884, 50.416, 1.60213034);
   const mars = planetHelioPos(d, 1.523679, 0.0934, 1.85, 49.558, 286.502, 19.373, 0.52403295);
   const jupiter = planetHelioPos(d, 5.2044, 0.0489, 1.303, 100.464, 273.867, 20.02, 0.08309121);
   const saturn = planetHelioPos(d, 9.5826, 0.0565, 2.485, 113.665, 339.392, 317.02, 0.03345965);
 
-  // Mean Lunar Ascending Node (Rahu)
   const rahuLon = mod360(125.04452 - 0.0529537648 * d);
   const ketuLon = mod360(rahuLon + 180);
 
@@ -199,7 +251,6 @@ const computePlanetaryTropicalLongitudes = (jd: number) => {
   };
 };
 
-// Sidereal Ascendant (Lagna) from Julian Day, latitude & longitude
 const computeSiderealAscendant = (jd: number, latDeg: number, lonDeg: number, ayanamsha: number): number => {
   const T = (jd - 2451545.0) / 36525.0;
   const gmst = mod360(
@@ -209,18 +260,23 @@ const computeSiderealAscendant = (jd: number, latDeg: number, lonDeg: number, ay
   const epsRad = (23.439291 - 0.0130042 * T) * DEG_TO_RAD;
   const latRad = latDeg * DEG_TO_RAD;
 
-  const y = -Math.cos(lstRad);
-  const x = Math.sin(lstRad) * Math.cos(epsRad) + Math.tan(latRad) * Math.sin(epsRad);
-  const tropicalAsc = mod360(Math.atan2(y, x) * RAD_TO_DEG + 180);
-  // Correct quadrant: when formula flips by 180° check standard atan2(cos(LST), -(sin(LST)*cos(e)+tan(lat)*sin(e)))
   const y2 = Math.cos(lstRad);
   const x2 = -(Math.sin(lstRad) * Math.cos(epsRad) + Math.tan(latRad) * Math.sin(epsRad));
   const ascCheck = mod360(Math.atan2(y2, x2) * RAD_TO_DEG);
-  void tropicalAsc;
   return mod360(ascCheck - ayanamsha);
 };
 
-// Dignity tables (Rashi index 0=Aries ... 11=Pisces)
+// Classic Vedic D9 Navamsa sign calculation from sidereal longitude
+const computeNavamsaRashiIndex = (siderealLon: number): number => {
+  const rashi = Math.floor(siderealLon / 30) % 12;
+  const degInRashi = siderealLon % 30;
+  const navPart = Math.min(8, Math.floor(degInRashi / (30 / 9)));
+  const mod4 = rashi % 4;
+  // Fire (0,4,8) -> Aries(0), Earth (1,5,9) -> Capricorn(9), Air (2,6,10) -> Libra(6), Water (3,7,11) -> Cancer(3)
+  const start = mod4 === 0 ? 0 : mod4 === 1 ? 9 : mod4 === 2 ? 6 : 3;
+  return (start + navPart) % 12;
+};
+
 const EXALT_RASHI: Record<string, number> = {
   sun: 0, moon: 1, mars: 9, mercury: 5, jupiter: 3, venus: 11, saturn: 6, rahu: 1, ketu: 7,
 };
@@ -239,19 +295,50 @@ const OWN_RASHI: Record<string, number[]> = {
   ketu: [7],
 };
 
-const HOUSE_BRIEF_HINDI: Record<number, string> = {
-  1: 'व्यक्तित्व, आत्मबल एवं स्वास्थ्य',
-  2: 'धन, वाणी एवं परिवार',
-  3: 'साहस, परिश्रम एवं भाई-बहन',
-  4: 'सुख, माता, गृह एवं वाहन',
-  5: 'बुद्धि, संतान एवं पूर्व पुण्य',
-  6: 'सेवा, रोग-प्रतिरोध एवं प्रतिस्पर्धा',
-  7: 'विवाह, जीवनसाथी एवं साझेदारी',
-  8: 'आयु, शोध एवं आकस्मिक परिवर्तन',
-  9: 'भाग्य, धर्म एवं गुरु कृपा',
-  10: 'कर्म, करियर एवं सामाजिक मान',
-  11: 'लाभ, आय एवं इच्छापूर्ति',
-  12: 'व्यय, विदेश एवं मोक्ष चिंतन',
+const HOUSE_META: Record<number, {nameHi: string; karakaHi: string; descHi: string}> = {
+  1: {nameHi: 'प्रथम भाव (तनु/लग्न)', karakaHi: 'सूर्य', descHi: 'शरीर, आत्मबल, व्यक्तित्व, स्वास्थ्य एवं जीवन की दिशा'},
+  2: {nameHi: 'द्वितीय भाव (धन/कुटुंब)', karakaHi: 'गुरु', descHi: 'संचित धन, वाणी, परिवार, भोजन एवं प्रारंभिक संस्कार'},
+  3: {nameHi: 'तृतीय भाव (सहज/पराक्रम)', karakaHi: 'मंगल', descHi: 'साहस, परिश्रम, भाई-बहन, लेखन-कौशल एवं छोटी यात्राएँ'},
+  4: {nameHi: 'चतुर्थ भाव (सुख/मातृ)', karakaHi: 'चंद्र', descHi: 'माता, गृह सुख, वाहन, भूमि-संपत्ति एवं मानसिक शांति'},
+  5: {nameHi: 'पंचम भाव (सुत/विद्या)', karakaHi: 'गुरु', descHi: 'बुद्धि, शिक्षा, संतान, प्रेम, रचनात्मकता एवं पूर्व पुण्य'},
+  6: {nameHi: 'षष्ठ भाव (रिपु/रोग)', karakaHi: 'मंगल/शनि', descHi: 'सेवा, प्रतिस्पर्धा, रोग-प्रतिरोध, ऋण एवं अनुशासन'},
+  7: {nameHi: 'सप्तम भाव (जाया/कलत्र)', karakaHi: 'शुक्र', descHi: 'विवाह, जीवनसाथी, साझेदारी एवं सामाजिक व्यवहार'},
+  8: {nameHi: 'अष्टम भाव (आयु/रंध्र)', karakaHi: 'शनि', descHi: 'आयु, शोध, गूढ़ विद्या, पैतृक धन एवं जीवन परिवर्तन'},
+  9: {nameHi: 'नवम भाव (भाग्य/धर्म)', karakaHi: 'गुरु', descHi: 'भाग्य, धर्म, पिता, गुरु कृपा एवं उच्च शिक्षा/तीर्थयात्रा'},
+  10: {nameHi: 'दशम भाव (कर्म/राज्य)', karakaHi: 'सूर्य/शनि', descHi: 'करियर, पद-प्रतिष्ठा, कर्मफल एवं सामाजिक योगदान'},
+  11: {nameHi: 'एकादश भाव (लाभ/आय)', karakaHi: 'गुरु', descHi: 'आय, व्यापारिक लाभ, मित्र मंडली एवं मनोकामना पूर्ति'},
+  12: {nameHi: 'द्वादश भाव (व्यय/मोक्ष)', karakaHi: 'शनि/केतु', descHi: 'खर्च, विदेश संपर्क, त्याग, ध्यान एवं आध्यात्मिक उन्नति'},
+};
+
+const WEEKDAYS_HI = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
+const TITHI_NAMES_HI = [
+  'प्रतिपदा', 'द्वितीया', 'तृतीया', 'चतुर्थी', 'पंचमी', 'षष्ठी', 'सप्तमी', 'अष्टमी',
+  'नवमी', 'दशमी', 'एकादशी', 'द्वादशी', 'त्रयोदशी', 'चतुर्दशी', 'पूर्णिमा',
+  'प्रतिपदा', 'द्वितीया', 'तृतीया', 'चतुर्थी', 'पंचमी', 'षष्ठी', 'सप्तमी', 'अष्टमी',
+  'नवमी', 'दशमी', 'एकादशी', 'द्वादशी', 'त्रयोदशी', 'चतुर्दशी', 'अमावस्या',
+];
+const YOGA_NAMES_HI = [
+  'विष्कुम्भ', 'प्रीति', 'आयुष्मान', 'सौभाग्य', 'शोभन', 'अतिगण्ड', 'सुकर्मा', 'धृति', 'शूल',
+  'गण्ड', 'वृद्धि', 'ध्रुव', 'व्याघात', 'हर्षण', 'वज्र', 'सिद्धि', 'व्यतीपात', 'वरीयान',
+  'परिघ', 'शिव', 'सिद्ध', 'साध्य', 'शुभ', 'शुक्ल', 'ब्रह्म', 'ऐन्द्र', 'वैधृति',
+];
+const KARANA_ROTATING_HI = ['बव', 'बालव', 'कौलव', 'तैतिल', 'गर', 'वणिज', 'विष्टि (भद्रा)'];
+
+const RASHI_VARNA: string[] = ['क्षत्रिय', 'वैश्य', 'शूद्र', 'ब्राह्मण', 'क्षत्रिय', 'वैश्य', 'शूद्र', 'ब्राह्मण', 'क्षत्रिय', 'वैश्य', 'शूद्र', 'ब्राह्मण'];
+const RASHI_VASHYA: string[] = ['चतुष्पाद', 'चतुष्पाद', 'द्विपद', 'जलचर', 'वनचर', 'द्विपद', 'द्विपद', 'कीट', 'द्विपद/चतुष्पाद', 'चतुष्पाद/जलचर', 'द्विपद', 'जलचर'];
+const RASHI_DIRECTION: string[] = ['पूर्व', 'दक्षिण', 'पश्चिम', 'उत्तर', 'पूर्व', 'दक्षिण', 'पश्चिम', 'उत्तर', 'पूर्व', 'दक्षिण', 'पश्चिम', 'उत्तर'];
+const RASHI_BHAGYODAYA: string[] = ['28, 32 वर्ष', '25, 28, 36 वर्ष', '32, 34 वर्ष', '24, 28 वर्ष', '28, 32 वर्ष', '25, 32 वर्ष', '24, 28, 32 वर्ष', '28, 34 वर्ष', '22, 32 वर्ष', '25, 36 वर्ष', '25, 36 वर्ष', '22, 28 वर्ष'];
+
+const LORD_SPIRITUAL_INFO: Record<string, {deity: string; rudraksha: string; mantra: string}> = {
+  सूर्य: {deity: 'भगवान सूर्यदेव / श्रीराम', rudraksha: 'एक या बारह मुखी रुद्राक्ष', mantra: 'ॐ ह्रां ह्रीं ह्रौं सः सूर्याय नमः'},
+  चंद्र: {deity: 'भगवान शिव / माता पार्वती', rudraksha: 'दो मुखी रुद्राक्ष', mantra: 'ॐ श्रां श्रीं श्रौं सः चन्द्रमसे नमः'},
+  मंगल: {deity: 'श्री हनुमान जी / कार्तिकेय', rudraksha: 'तीन मुखी रुद्राक्ष', mantra: 'ॐ क्रां क्रीं क्रौं सः भौमाय नमः'},
+  बुध: {deity: 'श्री गणेश जी / भगवान विष्णु', rudraksha: 'चार मुखी रुद्राक्ष', mantra: 'ॐ ब्रां ब्रीं ब्रौं सः बुधाय नमः'},
+  गुरु: {deity: 'भगवान विष्णु / श्री दत्तात्रेय', rudraksha: 'पाँच मुखी रुद्राक्ष', mantra: 'ॐ ग्रां ग्रीं ग्रौं सः गुरवे नमः'},
+  शुक्र: {deity: 'माता लक्ष्मी / माँ दुर्गा', rudraksha: 'छह मुखी रुद्राक्ष', mantra: 'ॐ द्रां द्रीं द्रौं सः शुक्राय नमः'},
+  शनि: {deity: 'भगवान शिव / श्री हनुमान जी', rudraksha: 'सात मुखी रुद्राक्ष', mantra: 'ॐ प्रां प्रीं प्रौं सः शनैश्चराय नमः'},
+  राहु: {deity: 'माँ दुर्गा / भैरव जी', rudraksha: 'आठ मुखी रुद्राक्ष', mantra: 'ॐ भ्रां भ्रीं भ्रौं सः राहवे नमः'},
+  केतु: {deity: 'श्री गणेश जी', rudraksha: 'नौ मुखी रुद्राक्ष', mantra: 'ॐ स्रां स्रीं स्रौं सः केतवे नमः'},
 };
 
 const resolveBirthCity = (place: string): {city: BirthCity; note: string} => {
@@ -283,6 +370,22 @@ const formatHindiMonthYear = (ms: number): string => {
   return `${months[d.getMonth()]} ${d.getFullYear()}`;
 };
 
+const getKaranaName = (diffDeg: number): string => {
+  const idx = Math.floor(diffDeg / 6) % 60;
+  if (idx === 0) return 'किंस्तुघ्न';
+  if (idx === 57) return 'शकुनि';
+  if (idx === 58) return 'चतुष्पाद';
+  if (idx === 59) return 'नाग';
+  return KARANA_ROTATING_HI[(idx - 1) % 7];
+};
+
+const getPayaByHouse = (houseFromLagna: number): string => {
+  if ([1, 6, 11].includes(houseFromLagna)) return 'स्वर्ण पाया';
+  if ([2, 5, 9].includes(houseFromLagna)) return 'रजत पाया (अत्यंत शुभ)';
+  if ([3, 7, 10].includes(houseFromLagna)) return 'ताम्र पाया';
+  return 'लौह पाया';
+};
+
 export const generateKundliReport = (input: KundliInput): KundliReport => {
   const {city, note} = resolveBirthCity(input.birthPlace);
   const [yStr, mStr, dStr] = (input.dob || '1998-01-01').split('-');
@@ -294,7 +397,6 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
   const hour = Number(hhStr) || 6;
   const minute = Number(mmStr) || 0;
 
-  // Local birth time -> UTC ms
   const localAsUtcMs = Date.UTC(year, month, day, hour, minute, 0);
   const birthUtcMs = localAsUtcMs - city.tzOffsetHours * 3600000;
   const jd = toJulianDay(birthUtcMs);
@@ -303,6 +405,7 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
   const trop = computePlanetaryTropicalLongitudes(jd);
   const lagnaLon = computeSiderealAscendant(jd, city.lat, city.lon, ayanamsha);
   const lagnaIndex = Math.floor(lagnaLon / 30) % 12;
+  const navamsaLagnaIndex = computeNavamsaRashiIndex(lagnaLon);
 
   const defs: Array<{key: PlanetPosition['key']; nameHi: string; abbrHi: string}> = [
     {key: 'sun', nameHi: 'सूर्य', abbrHi: 'सू'},
@@ -317,11 +420,13 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
   ];
 
   const moonSidereal = mod360(trop.moon - ayanamsha);
+  const sunSidereal = mod360(trop.sun - ayanamsha);
   const moonRashiIndex = Math.floor(moonSidereal / 30) % 12;
 
   const planets: PlanetPosition[] = defs.map((def) => {
     const sidLon = mod360(trop[def.key] - ayanamsha);
     const rashiIndex = Math.floor(sidLon / 30) % 12;
+    const navamsaRashiIndex = computeNavamsaRashiIndex(sidLon);
     const degreeInRashi = sidLon % 30;
     const houseFromLagna = ((rashiIndex - lagnaIndex + 12) % 12) + 1;
     const houseFromMoon = ((rashiIndex - moonRashiIndex + 12) % 12) + 1;
@@ -336,7 +441,9 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
     else if (OWN_RASHI[def.key]?.includes(rashiIndex)) dignity = 'स्वगृही';
 
     const rName = RASHI_META[rashiIndex].nameHi;
-    const noteHi = `${houseFromLagna}वें भाव (${HOUSE_BRIEF_HINDI[houseFromLagna]}) में ${rName} राशि के अंतर्गत ${dignity} स्थिति।`;
+    const navName = RASHI_META[navamsaRashiIndex].nameHi;
+    const hInfo = HOUSE_META[houseFromLagna];
+    const noteHi = `${houseFromLagna}वें भाव (${hInfo.nameHi}) में ${rName} राशि के अंतर्गत ${dignity} स्थिति।`;
 
     return {
       key: def.key,
@@ -345,6 +452,8 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
       longitude: sidLon,
       rashiIndex,
       rashiName: rName,
+      navamsaRashiIndex,
+      navamsaRashiName: navName,
       degreeInRashi,
       houseFromLagna,
       houseFromMoon,
@@ -354,6 +463,14 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
       noteHi,
     };
   });
+
+  // Projection of planets for D9 chart SVG rendering
+  const navamsaPlanets: PlanetPosition[] = planets.map((p) => ({
+    ...p,
+    rashiIndex: p.navamsaRashiIndex,
+    rashiName: p.navamsaRashiName,
+    houseFromLagna: ((p.navamsaRashiIndex - navamsaLagnaIndex + 12) % 12) + 1,
+  }));
 
   const moonPlanet = planets.find((p) => p.key === 'moon')!;
   const sunPlanet = planets.find((p) => p.key === 'sun')!;
@@ -369,7 +486,28 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
   const moonPada = moonPlanet.nakshatraPada;
   const luckyLetter = moonNakMeta.padas[moonPada - 1] ?? moonNakMeta.padas[0];
 
-  // Vimshottari Mahadasha sequence (accurate remaining fraction of birth Nakshatra lord!)
+  // Birth Panchang
+  const localBirthDate = new Date(Date.UTC(year, month, day));
+  const vara = WEEKDAYS_HI[localBirthDate.getUTCDay()];
+  const diffMoonSun = mod360(moonSidereal - sunSidereal);
+  const tithiIdx = Math.floor(diffMoonSun / 12) % 30;
+  const paksha = tithiIdx < 15 ? 'शुक्ल पक्ष' : 'कृष्ण पक्ष';
+  const tithi = TITHI_NAMES_HI[tithiIdx];
+  const yogaIdx = Math.floor(mod360(moonSidereal + sunSidereal) / nakSpan) % 27;
+  const yoga = YOGA_NAMES_HI[yogaIdx];
+  const karana = getKaranaName(diffMoonSun);
+
+  const birthPanchang = {
+    vara,
+    tithi,
+    paksha,
+    yoga,
+    karana,
+    ayanamshaLabel: `${ayanamsha.toFixed(2)}° (लाहिड़ी)`,
+    coordinatesLabel: `${city.lat.toFixed(2)}°N, ${city.lon.toFixed(2)}°E`,
+  };
+
+  // Vimshottari Mahadasha sequence (120 years)
   const fractionPassed = (moonSidereal % nakSpan) / nakSpan;
   const fractionRemaining = Math.max(0, Math.min(1, 1 - fractionPassed));
   const startOrderIdx = Math.max(
@@ -394,6 +532,8 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
       years: Number(spanYears.toFixed(1)),
       startYear: new Date(cursorMs).getFullYear(),
       endYear: new Date(endMs).getFullYear(),
+      startMs: cursorMs,
+      endMs,
       startDateLabel: formatHindiMonthYear(cursorMs),
       endDateLabel: formatHindiMonthYear(endMs),
       status,
@@ -406,6 +546,60 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
   const activeMahadasha =
     mahadashas.find((m) => m.status === 'active') ?? mahadashas[0];
 
+  // Exact Antardasha (Bhukti) periods inside the active Mahadasha
+  const activeMahaIdx = Math.max(
+    0,
+    VIMSHOTTARI_ORDER.findIndex((x) => x.planet === activeMahadasha.planet)
+  );
+  const fullMahaYears = VIMSHOTTARI_ORDER[activeMahaIdx].years;
+  const activeAntardashas: AntardashaEntry[] = [];
+  let adCursorMs = activeMahadasha.startMs;
+  for (let i = 0; i < 9; i++) {
+    const subDef = VIMSHOTTARI_ORDER[(activeMahaIdx + i) % 9];
+    // For the very first Mahadasha if truncated at birth, scale proportionally within full duration
+    const subYears = (fullMahaYears * subDef.years) / 120;
+    const subEndMs =
+      i === 8
+        ? activeMahadasha.endMs
+        : Math.min(activeMahadasha.endMs, adCursorMs + subYears * MS_PER_YEAR);
+    const status: AntardashaEntry['status'] =
+      subEndMs < nowMs ? 'past' : adCursorMs <= nowMs && nowMs <= subEndMs ? 'active' : 'future';
+    activeAntardashas.push({
+      planet: subDef.planet,
+      months: Number(((subEndMs - adCursorMs) / (MS_PER_YEAR / 12)).toFixed(1)),
+      startDateLabel: formatHindiMonthYear(adCursorMs),
+      endDateLabel: formatHindiMonthYear(subEndMs),
+      status,
+    });
+    adCursorMs = subEndMs;
+    if (adCursorMs >= activeMahadasha.endMs) break;
+  }
+  const activeAntardasha =
+    activeAntardashas.find((a) => a.status === 'active') ?? activeAntardashas[0];
+
+  // Complete 12-House Bhava Phal
+  const bhavaPhal: BhavaPhalEntry[] = Array.from({length: 12}, (_, i) => {
+    const house = i + 1;
+    const rashiIdx = (lagnaIndex + i) % 12;
+    const rMeta = RASHI_META[rashiIdx];
+    const hMeta = HOUSE_META[house];
+    const occupants = planets.filter((p) => p.houseFromLagna === house);
+    const planetNames = occupants.map((p) => `${p.nameHi} (${p.dignity})`);
+    const summaryHi =
+      occupants.length > 0
+        ? `${hMeta.descHi}। यहाँ ${occupants.map((p) => p.nameHi).join(', ')} स्थित होने से इस भाव के फल सक्रिय व विशेष प्रभावशाली रहेंगे।`
+        : `${hMeta.descHi}। इस भाव के स्वामी ${rMeta.lord} हैं — इनकी स्थिति व दृष्टि से इस क्षेत्र में प्रगति मिलेगी।`;
+    return {
+      house,
+      nameHi: hMeta.nameHi,
+      karakaHi: hMeta.karakaHi,
+      rashiName: rMeta.nameHi,
+      lord: rMeta.lord,
+      planetsHere: planetNames,
+      summaryHi,
+    };
+  });
+
   // Mangal Dosh check (Mars in 1, 2, 4, 7, 8, 12 from Lagna)
   const manglikHouses = [1, 2, 4, 7, 8, 12];
   const isManglik = manglikHouses.includes(marsPlanet.houseFromLagna);
@@ -417,7 +611,7 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
       : `मंगल आपके लग्न से ${marsPlanet.houseFromLagna}वें भाव में है, इसलिए आपकी कुंडली मांगलिक दोष से मुक्त (अमांगलिक) है।`,
   };
 
-  // Kaal Sarp Yog check (all 7 visible planets strictly on one side of Rahu-Ketu axis)
+  // Kaal Sarp Yog check
   const seven = planets.filter((p) => p.key !== 'rahu' && p.key !== 'ketu');
   const rLon = rahuPlanet.longitude;
   const allForward = seven.every((p) => mod360(p.longitude - rLon) <= 180);
@@ -429,6 +623,41 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
       ? 'सभी सात प्रमुख ग्रह राहु और केतु के एक ही अर्धवृत्त में हैं, जिससे पारंपरिक रूप से कालसर्प योग का संकेत बनता है। घबराने की आवश्यकता नहीं — नियमित शिव आराधना, धैर्य और अनुशासन से यही योग जीवन में बड़ी ऊँचाई देता है।'
       : 'सभी प्रमुख ग्रह राहु-केतु अक्ष के दोनों ओर संतुलित हैं, इसलिए आपकी कुंडली में कालसर्प योग नहीं है।',
   };
+
+  // Shani Sade Sati & Dhaiya (live transit estimate)
+  const nowJd = toJulianDay(nowMs);
+  const nowAyan = lahiriAyanamsha(nowJd);
+  const nowTrop = computePlanetaryTropicalLongitudes(nowJd);
+  const currentSaturnSidereal = mod360(nowTrop.saturn - nowAyan);
+  const currentSaturnRashiIdx = Math.floor(currentSaturnSidereal / 30) % 12;
+  const currentSaturnRashi = RASHI_META[currentSaturnRashiIdx].nameHi;
+  const satFromMoon = ((currentSaturnRashiIdx - moonRashiIndex + 12) % 12) + 1;
+
+  let sadeSati: KundliReport['sadeSati'];
+  if (satFromMoon === 12 || satFromMoon === 1 || satFromMoon === 2) {
+    const phaseLabel =
+      satFromMoon === 12 ? 'प्रथम चरण (उदय)' : satFromMoon === 1 ? 'द्वितीय चरण (शिखर)' : 'तृतीय चरण (अस्त)';
+    sadeSati = {
+      status: 'active',
+      phaseLabel: `साढ़े साती सक्रिय — ${phaseLabel}`,
+      currentSaturnRashi,
+      summary: `वर्तमान गोचर में शनिदेव ${currentSaturnRashi} राशि में (आपकी चंद्र राशि से ${satFromMoon}वें भाव) हैं। यह काल धैर्य, मेहनत और अनुशासन सिखाकर जीवन को मजबूत नींव देता है। शनिवार को शनि चालीसा, हनुमान स्मरण व सेवा शुभ रहेगी।`,
+    };
+  } else if (satFromMoon === 4 || satFromMoon === 8) {
+    sadeSati = {
+      status: 'dhaiya',
+      phaseLabel: `शनि ढैय्या (पनौती) — ${satFromMoon}वाँ गोचर`,
+      currentSaturnRashi,
+      summary: `वर्तमान में शनिदेव ${currentSaturnRashi} राशि में (चंद्र से ${satFromMoon}वें स्थान) चल रहे हैं। कार्यक्षेत्र व खर्चों में संयम रखें और निरंतर परिश्रम जारी रखें।`,
+    };
+  } else {
+    sadeSati = {
+      status: 'free',
+      phaseLabel: 'साढ़े साती व ढैय्या से मुक्त',
+      currentSaturnRashi,
+      summary: `वर्तमान में शनिदेव ${currentSaturnRashi} राशि में (आपकी चंद्र राशि से ${satFromMoon}वें भाव) हैं — अतः आप इस समय शनि साढ़े साती और ढैय्या दोनों के प्रभाव से मुक्त हैं।`,
+    };
+  }
 
   // Positive Yogas detection
   const yogas: Array<{title: string; description: string}> = [];
@@ -458,6 +687,23 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
       description: `गुरुदेव लग्न से ${jupiterPlanet.houseFromLagna}वें श्रेष्ठ भाव में विराजित हैं, जो ज्ञान, भाग्य और पारिवारिक कल्याण में वृद्धि करते हैं।`,
     });
   }
+  // Panch Mahapurush Yoga check (Mars/Mercury/Jupiter/Venus/Saturn in Kendra in own/exalted sign)
+  const kendras = [1, 4, 7, 10];
+  const mahapurushMap: Record<string, string> = {
+    mars: 'रुचक महापुरुष योग',
+    mercury: 'भद्र महापुरुष योग',
+    jupiter: 'हंस महापुरुष योग',
+    venus: 'मालव्य महापुरुष योग',
+    saturn: 'शश महापुरुष योग',
+  };
+  for (const p of planets) {
+    if (mahapurushMap[p.key] && kendras.includes(p.houseFromLagna) && (p.dignity === 'उच्च' || p.dignity === 'स्वगृही')) {
+      yogas.push({
+        title: mahapurushMap[p.key],
+        description: `${p.nameHi} केंद्र (${p.houseFromLagna}वें भाव) में ${p.dignity} अवस्था में स्थित होकर विशेष प्रतिष्ठा, नेतृत्व और सफलता प्रदान कर रहे हैं।`,
+      });
+    }
+  }
   if (yogas.length === 0) {
     yogas.push({
       title: 'कर्म-प्रबल साधना योग',
@@ -465,23 +711,38 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
     });
   }
 
-  // Past life (Purva Janma) analysis based on Ketu house + 9th/5th houses
+  // Past life analysis
   const ketuHouse = ketuPlanet.houseFromLagna;
   const ketuInfo = KETU_PAST_LIFE_BY_HOUSE[ketuHouse] ?? KETU_PAST_LIFE_BY_HOUSE[12];
   const fifthRashi = RASHI_META[(lagnaIndex + 4) % 12];
   const ninthRashi = RASHI_META[(lagnaIndex + 8) % 12];
 
   const lagnaRashi = RASHI_META[lagnaIndex];
+  const navamsaLagnaRashi = RASHI_META[navamsaLagnaIndex];
   const moonRashi = RASHI_META[moonRashiIndex];
   const sunRashi = RASHI_META[sunPlanet.rashiIndex];
+  const spiritual = LORD_SPIRITUAL_INFO[lagnaRashi.lord] ?? LORD_SPIRITUAL_INFO['गुरु'];
 
-  // Personalized Remedies (avoid duplicates)
+  const avakhada = {
+    varna: RASHI_VARNA[moonRashiIndex],
+    vashya: RASHI_VASHYA[moonRashiIndex],
+    paya: getPayaByHouse(moonPlanet.houseFromLagna),
+    nakshatraLord: moonNakMeta.lord,
+    ishtaDevta: spiritual.deity,
+    luckyDirection: RASHI_DIRECTION[moonRashiIndex],
+    rudraksha: spiritual.rudraksha,
+    beejMantra: spiritual.mantra,
+    bhagyodayaYears: RASHI_BHAGYODAYA[lagnaIndex],
+  };
+
+  // Remedies
   const remedySet = new Set<string>();
   if (PLANET_REMEDY_HINDI[lagnaRashi.lord]) remedySet.add(PLANET_REMEDY_HINDI[lagnaRashi.lord]);
   if (PLANET_REMEDY_HINDI[moonRashi.lord]) remedySet.add(PLANET_REMEDY_HINDI[moonRashi.lord]);
   if (PLANET_REMEDY_HINDI[activeMahadasha.planet]) {
     remedySet.add(PLANET_REMEDY_HINDI[activeMahadasha.planet]);
   }
+  remedySet.add(`मुख्य बीज मंत्र: “${spiritual.mantra}” का प्रातः शांत मन से 11 या 108 बार जाप करें।`);
   remedySet.add('प्रतिदिन सुबह माता-पिता का अभिवादन और अपनी इष्ट आराधना (Bhakti टैब में उपलब्ध चालीसा/स्तोत्र) करने से शुभ बल बढ़ता है।');
 
   return {
@@ -491,19 +752,31 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
     birthTime: input.birthTime || '06:00',
     birthPlace: input.birthPlace.trim() || city.name,
     resolvedCityNote: note,
+    lat: city.lat,
+    lon: city.lon,
+    ayanamshaDeg: ayanamsha,
     generatedAt: Date.now(),
     lagnaIndex,
+    navamsaLagnaIndex,
     lagnaRashi,
+    navamsaLagnaRashi,
     moonRashi,
     sunRashi,
     moonNakshatra: moonNakMeta,
     moonPada,
     luckyLetter,
+    birthPanchang,
+    avakhada,
     planets,
+    navamsaPlanets,
     mahadashas,
     activeMahadasha,
+    activeAntardashas,
+    activeAntardasha,
+    bhavaPhal,
     manglik,
     kaalSarp,
+    sadeSati,
     yogas,
     pastLife: {
       ketuHouse,
@@ -516,11 +789,13 @@ export const generateKundliReport = (input: KundliInput): KundliReport => {
     },
     predictions: {
       nature: `लग्न राशि ${lagnaRashi.nameHi} एवं चंद्र राशि ${moonRashi.nameHi} के योग से: ${moonRashi.nature} (${lagnaRashi.element} तत्व का प्रभाव आपके व्यक्तित्व में स्पष्ट दिखता है।)`,
+      education: `पंचम भाव में ${fifthRashi.nameHi} राशि (स्वामी ${fifthRashi.lord}) और बुध की स्थिति के अनुसार तकनीकी, साहित्य, प्रबंधन, शिक्षण या रचनात्मक शिक्षा में उत्तम सफलता के योग हैं। नियमित एकाग्र अध्ययन से विशेष उपलब्धि मिलेगी।`,
       career: `${moonRashi.career} आपकी कुंडली में दशम भाव का प्रभाव और सक्रिय महादशा स्वामी ${activeMahadasha.planet} मिलकर कार्यक्षेत्र की दिशा तय कर रहे हैं।`,
       wealth: `${moonRashi.wealth} वित्तीय निर्णयों में धैर्य व दीर्घकालिक योजना बनाना विशेष लाभदायक रहेगा।`,
-      marriage: `${moonRashi.marriage}`,
+      marriage: `${moonRashi.marriage} नवांश (D9) लग्न ${navamsaLagnaRashi.nameHi} (स्वामी ${navamsaLagnaRashi.lord}) होने से वैवाहिक संबंधों में समझदारी, सम्मान व पारिवारिक स्थायित्व प्रमुख भूमिका निभाता है।`,
       health: `${moonRashi.health}`,
-      currentGuidance: `वर्तमान में आपकी ${activeMahadasha.planet} की महादशा (${activeMahadasha.startDateLabel} से ${activeMahadasha.endDateLabel}) चल रही है। ${activeMahadasha.phal}`,
+      fortuneYears: `लग्न राशि ${lagnaRashi.nameHi} के अनुसार प्रमुख भाग्योदय वर्ष प्रायः ${avakhada.bhagyodayaYears} की आयु के आसपास शुभ प्रगति एवं नई पहचान लाते हैं।`,
+      currentGuidance: `वर्तमान में आपकी ${activeMahadasha.planet} महादशा (${activeMahadasha.startDateLabel}–${activeMahadasha.endDateLabel}) के अंतर्गत ${activeAntardasha.planet} अंतर्दशा (${activeAntardasha.startDateLabel}–${activeAntardasha.endDateLabel}) चल रही है। ${activeMahadasha.phal}`,
     },
     remedies: Array.from(remedySet),
   };
