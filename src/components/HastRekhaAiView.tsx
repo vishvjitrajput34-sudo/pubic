@@ -1,0 +1,1204 @@
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  AlertCircle,
+  Brain,
+  Briefcase,
+  Camera,
+  Check,
+  Compass,
+  Copy,
+  FolderOpen,
+  Hand,
+  Heart,
+  Loader2,
+  Mountain,
+  Plane,
+  RefreshCw,
+  Share2,
+  ShieldCheck,
+  Sparkles,
+  SwitchCamera,
+  Trash2,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import type {
+  HastRekhaReport,
+  LineReading,
+  MountReading,
+  SavedHastRekhaEntry,
+  SpecialSignReading,
+} from '../types/hastRekha';
+
+const HISTORY_STORAGE_KEY = 'lanternleaf:hastRekhaHistory';
+const MAX_HISTORY = 6;
+
+const loadHistory = (): SavedHastRekhaEntry[] => {
+  try {
+    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveHistory = (entries: SavedHastRekhaEntry[]): void => {
+  try {
+    window.localStorage.setItem(
+      HISTORY_STORAGE_KEY,
+      JSON.stringify(entries.slice(0, MAX_HISTORY))
+    );
+  } catch {
+    // Ignore quota errors on older phones
+  }
+};
+
+const compressImageFile = (
+  source: File | HTMLVideoElement,
+  maxSide = 1280,
+  quality = 0.82
+): Promise<{dataUrl: string; base64: string; mimeType: string; thumbUrl: string}> => {
+  return new Promise((resolve, reject) => {
+    const drawToResult = (imgWidth: number, imgHeight: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) => {
+      if (!imgWidth || !imgHeight) {
+        reject(new Error('फ़ोटो का आकार पढ़ा नहीं जा सका।'));
+        return;
+      }
+      const scale = Math.min(1, maxSide / Math.max(imgWidth, imgHeight));
+      const width = Math.max(1, Math.round(imgWidth * scale));
+      const height = Math.max(1, Math.round(imgHeight * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('इमेज प्रोसेस करने में समस्या आई।'));
+        return;
+      }
+      draw(ctx, width, height);
+      const mimeType = 'image/jpeg';
+      const dataUrl = canvas.toDataURL(mimeType, quality);
+      const base64 = dataUrl.replace(/^data:image\/jpeg;base64,/, '');
+
+      // Tiny thumbnail for offline localStorage history
+      const tScale = Math.min(1, 140 / Math.max(width, height));
+      const tCanvas = document.createElement('canvas');
+      tCanvas.width = Math.max(1, Math.round(width * tScale));
+      tCanvas.height = Math.max(1, Math.round(height * tScale));
+      const tCtx = tCanvas.getContext('2d');
+      let thumbUrl = '';
+      if (tCtx) {
+        tCtx.drawImage(canvas, 0, 0, tCanvas.width, tCanvas.height);
+        thumbUrl = tCanvas.toDataURL('image/jpeg', 0.65);
+      }
+
+      resolve({dataUrl, base64, mimeType, thumbUrl});
+    };
+
+    if (source instanceof HTMLVideoElement) {
+      try {
+        drawToResult(source.videoWidth, source.videoHeight, (ctx, w, h) => {
+          ctx.drawImage(source, 0, 0, w, h);
+        });
+      } catch (err) {
+        reject(err);
+      }
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(source);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        drawToResult(img.naturalWidth, img.naturalHeight, (ctx, w, h) => {
+          ctx.drawImage(img, 0, 0, w, h);
+        });
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('यह फ़ोटो खुल नहीं सकी। कृपया दूसरी फ़ोटो चुनें।'));
+    };
+    img.src = objectUrl;
+  });
+};
+
+const formatReportForShare = (report: HastRekhaReport, userName?: string): string => {
+  const lines: string[] = [
+    `॥ श्री हस्तरेखा AI विश्लेषण ॥${userName ? ` — ${userName}` : ''}`,
+    `हाथ: ${report.detectedHand}`,
+    `अनुमान (पुरुष/महिला): ${report.estimatedGender} (${report.genderConfidence})`,
+    `हथेली का प्रकार: ${report.palmElement}`,
+    '',
+    '【 संपूर्ण जीवन सार 】',
+    report.overallSummary,
+    `ऊर्जा एवं जीवन काल संकेत: ${report.estimatedLifeVitality}`,
+    '',
+    '【 1. जीवन के मुख्य पहलू (प्रमुख रेखाएँ) 】',
+    `• ${report.majorLines.lifeLine.hindiTitle} (${report.majorLines.lifeLine.status}): ${report.majorLines.lifeLine.meaning}`,
+    `• ${report.majorLines.headLine.hindiTitle} (${report.majorLines.headLine.status}): ${report.majorLines.headLine.meaning}`,
+    `• ${report.majorLines.heartLine.hindiTitle} (${report.majorLines.heartLine.status}): ${report.majorLines.heartLine.meaning}`,
+    `• ${report.majorLines.fateAndSunLine.hindiTitle} (${report.majorLines.fateAndSunLine.status}): ${report.majorLines.fateAndSunLine.meaning}`,
+    '',
+    '【 2. अन्य विशेष रेखाएँ व चिह्न 】',
+    `• ${report.specialLines.marriageAndChildren.hindiTitle}: ${report.specialLines.marriageAndChildren.meaning}`,
+    `• ${report.specialLines.travelAndForeign.hindiTitle}: ${report.specialLines.travelAndForeign.meaning}`,
+  ];
+
+  if (report.specialLines.specialSigns.length > 0) {
+    lines.push('विशेष चिह्न:');
+    for (const s of report.specialLines.specialSigns) {
+      lines.push(`  - ${s.signName} (${s.location}, ${s.nature}): ${s.meaning}`);
+    }
+  }
+
+  lines.push('', '【 3. प्रमुख पर्वत (Mounts) 】');
+  for (const m of report.mounts) {
+    lines.push(`• ${m.mountName} (${m.planet}) — ${m.prominence}: ${m.meaning}`);
+  }
+
+  lines.push(
+    '',
+    '【 स्वभाव और व्यक्तित्व 】',
+    report.handAndFingersProfile.personalitySummary,
+    '',
+    '【 शुभ तत्व 】',
+    `शुभ रंग: ${report.luckyPoints.luckyColor} | दिन: ${report.luckyPoints.luckyDay} | अंक: ${report.luckyPoints.luckyNumber} | दिशा: ${report.luckyPoints.luckyDirection} | अनुकूल ग्रह: ${report.luckyPoints.friendlyPlanet}`,
+    '',
+    '【 सरल उपाय एवं सुझाव 】',
+    ...report.remedies.map((r, i) => `${i + 1}. ${r}`),
+    '',
+    `नोट: ${report.disclaimer}`
+  );
+  return lines.join('\n');
+};
+
+const signNatureClasses = (nature: SpecialSignReading['nature']) => {
+  if (nature === 'शुभ') {
+    return 'bg-[#E6F4EC] text-[#1A5D3A] dark:bg-[#173626] dark:text-[#7CE0A6]';
+  }
+  if (nature === 'सावधानी') {
+    return 'bg-[#FBEAE8] text-[#9A2E25] dark:bg-[#3A1E1B] dark:text-[#F4978E]';
+  }
+  return 'bg-[#FDF4E2] text-[#8B5A12] dark:bg-[#342815] dark:text-[#F1C974]';
+};
+
+const mountProminenceClasses = (prominence: MountReading['prominence']) => {
+  if (prominence.includes('बलवान')) {
+    return 'bg-[#E6F4EC] text-[#1A5D3A] dark:bg-[#173626] dark:text-[#7CE0A6]';
+  }
+  if (prominence.includes('कमजोर')) {
+    return 'bg-[#FBEAE8] text-[#9A2E25] dark:bg-[#3A1E1B] dark:text-[#F4978E]';
+  }
+  if (prominence.includes('स्पष्ट नहीं')) {
+    return 'bg-[#EFEDE7] text-[#5B6663] dark:bg-[#232D2A] dark:text-[#A5B1AD]';
+  }
+  return 'bg-[#FDF4E2] text-[#8B5A12] dark:bg-[#342815] dark:text-[#F1C974]';
+};
+
+interface LineCardProps {
+  reading: LineReading;
+  icon: React.ReactNode;
+  accentColor: string;
+}
+
+const LineDetailCard: React.FC<LineCardProps> = ({reading, icon, accentColor}) => (
+  <article className="rounded-2xl border border-[#E5DEC9] bg-[#FFFDF8] p-5 shadow-xs dark:border-[#24322E] dark:bg-[#17201E]">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex items-center gap-3">
+        <div
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${accentColor}`}
+        >
+          {icon}
+        </div>
+        <div>
+          <h4 className="font-display text-lg font-semibold leading-snug text-[#17211F] dark:text-[#F0ECE2]">
+            {reading.hindiTitle}
+          </h4>
+          <p className="text-xs font-medium text-[#6B7773] dark:text-[#98A7A2]">
+            {reading.name}
+          </p>
+        </div>
+      </div>
+      <span className="rounded-lg bg-[#F4EFE3] px-2.5 py-1 text-xs font-semibold text-[#5E4A22] dark:bg-[#24312D] dark:text-[#E2B459]">
+        {reading.status}
+      </span>
+    </div>
+
+    <div className="storybook-prose-hi mt-4 space-y-2.5 text-sm leading-relaxed text-[#3B4945] dark:text-[#C5CFCC]">
+      <p>
+        <span className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">दिखावट: </span>
+        {reading.appearance}
+      </p>
+      <p>{reading.meaning}</p>
+      <div className="rounded-xl border-l-4 border-[#C87D28] bg-[#FAF5E9] px-3.5 py-2.5 text-[13px] text-[#4C3B1A] dark:border-[#E2B459] dark:bg-[#1F2723] dark:text-[#E8DFC9]">
+        <span className="font-semibold">सलाह: </span>
+        {reading.guidance}
+      </div>
+    </div>
+  </article>
+);
+
+export const HastRekhaAiView: React.FC = () => {
+  const [userName, setUserName] = useState('');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [imageBase64, setImageBase64] = useState<string | null>(null);
+  const [mimeType, setMimeType] = useState('image/jpeg');
+  const [thumbUrl, setThumbUrl] = useState<string>('');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<HastRekhaReport | null>(null);
+  const [reportOwner, setReportOwner] = useState<string>('');
+  const [copied, setCopied] = useState(false);
+  const [history, setHistory] = useState<SavedHastRekhaEntry[]>(loadHistory);
+
+  // Live camera state
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraReady, setCameraReady] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const captureInputRef = useRef<HTMLInputElement | null>(null);
+  const reportTopRef = useRef<HTMLDivElement | null>(null);
+
+  const stopCameraStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraReady(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopCameraStream();
+    };
+  }, [stopCameraStream]);
+
+  const startCamera = useCallback(
+    async (mode: 'environment' | 'user') => {
+      setCameraError(null);
+      setError(null);
+      setCameraReady(false);
+      stopCameraStream();
+
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia
+      ) {
+        setCameraError(
+          'इस ब्राउज़र या डिवाइस में लाइव कैमरा उपलब्ध नहीं है। नीचे "फ़ोन कैमरा खोलें" या "गैलरी से चुनें" बटन का उपयोग करें।'
+        );
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: {ideal: mode},
+            width: {ideal: 1280},
+            height: {ideal: 1280},
+          },
+          audio: false,
+        });
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+          setCameraReady(true);
+        }
+      } catch (err: unknown) {
+        const name = (err as {name?: string})?.name ?? '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          setCameraError(
+            'कैमरा अनुमति नहीं मिली। कृपया ब्राउज़र सेटिंग में कैमरा allow करें या "गैलरी से फ़ोटो चुनें" बटन उपयोग करें।'
+          );
+        } else {
+          setCameraError(
+            'लाइव कैमरा चालू नहीं हो सका। आप नीचे "फ़ोन कैमरा" या "गैलरी से चुनें" से सीधे फ़ोटो ले सकते हैं।'
+          );
+        }
+      }
+    },
+    [stopCameraStream]
+  );
+
+  const handleOpenCamera = useCallback(() => {
+    setCameraOpen(true);
+    void startCamera(facingMode);
+  }, [facingMode, startCamera]);
+
+  const handleCloseCamera = useCallback(() => {
+    stopCameraStream();
+    setCameraOpen(false);
+    setCameraError(null);
+  }, [stopCameraStream]);
+
+  const handleFlipCamera = useCallback(() => {
+    const next = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(next);
+    void startCamera(next);
+  }, [facingMode, startCamera]);
+
+  const handleCapturePhoto = useCallback(async () => {
+    if (!videoRef.current || !videoRef.current.videoWidth) {
+      setCameraError('कैमरा फ़्रेम अभी तैयार नहीं हुआ है। एक सेकंड बाद पुनः दबाएँ।');
+      return;
+    }
+    try {
+      const compressed = await compressImageFile(videoRef.current);
+      setPreviewUrl(compressed.dataUrl);
+      setImageBase64(compressed.base64);
+      setMimeType(compressed.mimeType);
+      setThumbUrl(compressed.thumbUrl);
+      setReport(null);
+      setError(null);
+      handleCloseCamera();
+    } catch (err: unknown) {
+      setCameraError(err instanceof Error ? err.message : 'फ़ोटो कैप्चर नहीं हो सकी।');
+    }
+  }, [handleCloseCamera]);
+
+  const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('कृपया केवल हथेली की इमेज फ़ाइल (JPG, PNG, WEBP) चुनें।');
+      return;
+    }
+    try {
+      setError(null);
+      const compressed = await compressImageFile(file);
+      setPreviewUrl(compressed.dataUrl);
+      setImageBase64(compressed.base64);
+      setMimeType(compressed.mimeType);
+      setThumbUrl(compressed.thumbUrl);
+      setReport(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'फ़ोटो लोड करने में समस्या आई।');
+    }
+  }, []);
+
+  const handleAnalyze = useCallback(async () => {
+    if (!imageBase64) {
+      setError('कृपया पहले हथेली की फ़ोटो अपलोड करें या लाइव कैमरा से खींचें।');
+      return;
+    }
+    setAnalyzing(true);
+    setError(null);
+    setReport(null);
+
+    try {
+      const response = await fetch('/api/hast-rekha', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          imageBase64,
+          mimeType,
+          userName: userName.trim() || undefined,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message =
+          typeof data?.error === 'string'
+            ? data.error
+            : 'हस्तरेखा विश्लेषण करने में समस्या आई। कृपया पुनः प्रयास करें।';
+        setError(message);
+        return;
+      }
+
+      const parsedReport = data as HastRekhaReport;
+      setReport(parsedReport);
+      setReportOwner(userName.trim());
+
+      if (parsedReport.isPalmImage) {
+        const entry: SavedHastRekhaEntry = {
+          id: `palm-${Date.now()}`,
+          createdAt: new Date().toLocaleDateString('hi-IN', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          }),
+          userName: userName.trim() || undefined,
+          thumbnailDataUrl: thumbUrl || undefined,
+          report: parsedReport,
+        };
+        setHistory((prev) => {
+          const next = [entry, ...prev].slice(0, MAX_HISTORY);
+          saveHistory(next);
+          return next;
+        });
+      }
+
+      window.setTimeout(() => {
+        reportTopRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }, 120);
+    } catch {
+      setError(
+        'इंटरनेट कनेक्शन या सर्वर से संपर्क नहीं हो सका। कृपया इंटरनेट जाँचकर पुनः प्रयास करें।'
+      );
+    } finally {
+      setAnalyzing(false);
+    }
+  }, [imageBase64, mimeType, thumbUrl, userName]);
+
+  const handleReset = useCallback(() => {
+    setPreviewUrl(null);
+    setImageBase64(null);
+    setThumbUrl('');
+    setReport(null);
+    setError(null);
+    handleCloseCamera();
+  }, [handleCloseCamera]);
+
+  const shareText = useMemo(
+    () => (report ? formatReportForShare(report, reportOwner) : ''),
+    [report, reportOwner]
+  );
+
+  const handleCopy = useCallback(async () => {
+    if (!shareText) return;
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
+  }, [shareText]);
+
+  const handleShare = useCallback(async () => {
+    if (!shareText) return;
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: `हस्तरेखा AI विश्लेषण${reportOwner ? ` — ${reportOwner}` : ''}`,
+          text: shareText,
+        });
+        return;
+      } catch {
+        // User cancelled or share failed; fall back to copy
+      }
+    }
+    await handleCopy();
+  }, [handleCopy, reportOwner, shareText]);
+
+  const handleOpenHistory = useCallback((entry: SavedHastRekhaEntry) => {
+    setReport(entry.report);
+    setReportOwner(entry.userName ?? '');
+    if (entry.thumbnailDataUrl) {
+      setPreviewUrl(entry.thumbnailDataUrl);
+    }
+    setError(null);
+    window.setTimeout(() => {
+      reportTopRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'});
+    }, 100);
+  }, []);
+
+  const handleDeleteHistory = useCallback((id: string) => {
+    setHistory((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      saveHistory(next);
+      return next;
+    });
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      {/* Input & Camera Card */}
+      <section className="overflow-hidden rounded-3xl border border-[#DFD6C3] bg-[#FFFDF8] shadow-sm dark:border-[#24322E] dark:bg-[#17201E]">
+        <div className="border-b border-[#EAE2D2] bg-[#FAF5E9] px-6 py-6 sm:px-8 dark:border-[#26322D] dark:bg-[#1C2521]">
+          <p className="text-xs font-semibold tracking-wide text-[#B35A14] dark:text-[#E2B459]">
+            भारतीय सामुद्रिक शास्त्र · AI हस्तरेखा दर्शन
+          </p>
+          <h2 className="font-display mt-1 text-[clamp(1.6rem,3vw,2.25rem)] font-semibold leading-tight text-[#17211F] dark:text-[#F0ECE2]">
+            हस्तरेखा AI — हाथ की फ़ोटो से पूरा भविष्य जानें
+          </h2>
+          <p className="storybook-prose-hi mt-2 max-w-[66ch] text-sm leading-relaxed text-[#4B5955] sm:text-[15px] dark:text-[#B8C4BF]">
+            अपनी हथेली की साफ़ फ़ोटो गैलरी से चुनें या लाइव कैमरे से खींचें। AI पहचानेगा कि आपका{' '}
+            <strong>बायाँ या दायाँ हाथ</strong> है, <strong>पुरुष या महिला</strong> का अनुमान लगाएगा और जीवन, मस्तिष्क, हृदय, भाग्य-सूर्य रेखा, विवाह-संतान, विदेश योग, विशेष चिह्न व सभी 6 पर्वतों का विस्तृत हिंदी विश्लेषण देगा।
+          </p>
+        </div>
+
+        <div className="space-y-5 p-6 sm:p-8">
+          {/* Hidden file pickers */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <input
+            ref={captureInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[#3B4945] dark:text-[#C5CFCC]">
+                नाम (वैकल्पिक — रिपोर्ट को व्यक्तिगत बनाने के लिए)
+              </span>
+              <input
+                type="text"
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                placeholder="उदाहरण: राहुल कुमार / प्रिया शर्मा"
+                className="min-h-[44px] w-full rounded-xl border border-[#DFD8C8] bg-white px-3.5 text-sm text-[#17211F] placeholder:text-[#8A9692] focus:border-[#1A4A43] focus:outline-none dark:border-[#2C3A35] dark:bg-[#111817] dark:text-[#F0ECE2] dark:focus:border-[#E2B459]"
+              />
+            </label>
+          </div>
+
+          {/* Photo upload & live camera buttons */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex min-h-[54px] items-center justify-center gap-2.5 rounded-2xl border border-[#DFD6C3] bg-[#FAF8F2] px-4 text-sm font-semibold text-[#17211F] transition-colors hover:border-[#1A4A43] hover:bg-[#F2EDE1] cursor-pointer dark:border-[#2C3A35] dark:bg-[#111817] dark:text-[#EAE6DC] dark:hover:border-[#E2B459]"
+            >
+              <FolderOpen className="h-5 w-5 text-[#1A4A43] dark:text-[#E2B459]" />
+              <span>फ़ोल्डर / गैलरी से फ़ोटो चुनें</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenCamera}
+              className="flex min-h-[54px] items-center justify-center gap-2.5 rounded-2xl border border-[#1A4A43] bg-[#1A4A43] px-4 text-sm font-semibold text-[#F6F4EF] transition-colors hover:bg-[#133833] cursor-pointer dark:border-[#E2B459] dark:bg-[#E2B459] dark:text-[#101615] dark:hover:bg-[#EBC474]"
+            >
+              <Camera className="h-5 w-5" />
+              <span>लाइव कैमरा से फ़ोटो लें</span>
+            </button>
+          </div>
+
+          {/* Live Camera Viewfinder */}
+          {cameraOpen && (
+            <div className="overflow-hidden rounded-2xl border border-[#C8B99D] bg-[#0F1413] p-3 text-white sm:p-4">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-[#E8DFC9]">
+                  हथेली को रोशनी में सीधे फ्रेम के बीच रखें (पिछला कैमरा सबसे सटीक है)
+                </p>
+                <button
+                  type="button"
+                  onClick={handleCloseCamera}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
+                  aria-label="कैमरा बंद करें"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {cameraError ? (
+                <div className="space-y-3 rounded-xl border border-amber-400/40 bg-amber-950/40 p-4 text-sm text-amber-100">
+                  <p>{cameraError}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => captureInputRef.current?.click()}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#E2B459] px-4 text-xs font-semibold text-[#101615] cursor-pointer"
+                    >
+                      <Camera className="h-4 w-4" />
+                      <span>फ़ोन कैमरा खोलें</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-white/15 px-4 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      <FolderOpen className="h-4 w-4" />
+                      <span>गैलरी से चुनें</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="relative mx-auto aspect-[3/4] max-h-[420px] w-full max-w-[340px] overflow-hidden rounded-xl bg-black">
+                    <video
+                      ref={videoRef}
+                      playsInline
+                      muted
+                      autoPlay
+                      className="h-full w-full object-cover"
+                    />
+                    {/* Palm alignment guide */}
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <div className="h-[74%] w-[68%] rounded-[44%_44%_36%_36%] border-2 border-dashed border-[#E2B459]/80 shadow-[0_0_0_999px_rgba(0,0,0,0.28)]" />
+                    </div>
+                    {!cameraReady && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 text-xs text-white/90">
+                        <Loader2 className="h-5 w-5 animate-spin text-[#E2B459]" />
+                        <span>कैमरा शुरू हो रहा है...</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleFlipCamera}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 text-xs font-semibold text-white hover:bg-white/25 cursor-pointer"
+                    >
+                      <SwitchCamera className="h-4 w-4" />
+                      <span>कैमरा बदलें</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCapturePhoto()}
+                      disabled={!cameraReady}
+                      className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#E2B459] px-6 text-sm font-semibold text-[#101615] hover:bg-[#EBC474] disabled:opacity-50 cursor-pointer"
+                    >
+                      <Camera className="h-4 w-4" />
+                      <span>फ़ोटो खींचें</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Photo tips */}
+          {!previewUrl && !cameraOpen && (
+            <div className="rounded-2xl border border-[#EDE6D6] bg-[#FAF7F0] p-4 text-xs leading-relaxed text-[#52605C] dark:border-[#24322E] dark:bg-[#131B19] dark:text-[#A4B3AE]">
+              <p className="font-semibold text-[#17211F] dark:text-[#EAE6DC]">
+                सटीक परिणाम के लिए सुझाव:
+              </p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                <li>अच्छी दिन की रोशनी में हथेली खोलकर सीधी फ़ोटो लें ताकि बारीक रेखाएँ साफ़ दिखें।</li>
+                <li>पूरा हाथ (कलाई से उंगलियों के सिरे तक) फ़्रेम में रखें।</li>
+                <li>दायाँ/बायाँ हाथ सही पहचानने के लिए पिछला (rear) कैमरा उपयोग करें।</li>
+              </ul>
+            </div>
+          )}
+
+          {/* Selected image preview + Analyze CTA */}
+          {previewUrl && (
+            <div className="flex flex-col gap-4 rounded-2xl border border-[#DFD6C3] bg-[#FAF8F2] p-4 sm:flex-row sm:items-center dark:border-[#2C3A35] dark:bg-[#111817]">
+              <img
+                src={previewUrl}
+                alt="चुनी गई हथेली की फ़ोटो"
+                className="mx-auto h-48 w-44 shrink-0 rounded-xl border border-[#DFD6C3] object-cover sm:mx-0 dark:border-[#2C3A35]"
+              />
+              <div className="flex-1 space-y-3">
+                <div>
+                  <p className="text-sm font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    हथेली की फ़ोटो तैयार है
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#5E6B67] dark:text-[#98A7A2]">
+                    विश्लेषण में 5–12 सेकंड लग सकते हैं। यह सुविधा सक्रिय इंटरनेट पर काम करती है।
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2.5">
+                  {imageBase64 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleAnalyze()}
+                      disabled={analyzing}
+                      className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#C85A17] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#AE4D12] disabled:cursor-not-allowed disabled:opacity-65 cursor-pointer"
+                    >
+                      {analyzing ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>हस्तरेखा पढ़ी जा रही है...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-4 w-4" />
+                          <span>हस्तरेखा से पूरा भविष्य जानें</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    disabled={analyzing}
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-xl border border-[#DFD8C8] bg-white px-4 text-xs font-semibold text-[#3B4945] hover:bg-[#F3EFE6] cursor-pointer dark:border-[#2C3A35] dark:bg-[#17201E] dark:text-[#C5CFCC]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>नई फ़ोटो चुनें</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Error Banner */}
+          {error && (
+            <div className="flex items-start gap-2.5 rounded-2xl border border-[#E7B7B1] bg-[#FDF1EF] px-4 py-3 text-sm text-[#8F2A22] dark:border-[#5D2E29] dark:bg-[#2F1917] dark:text-[#F4A69E]">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+              <p className="leading-relaxed">{error}</p>
+            </div>
+          )}
+
+          {/* Loading Explanation */}
+          {analyzing && (
+            <div className="rounded-2xl border border-[#E8D5B3] bg-[#FFF8EB] p-5 text-center dark:border-[#493A21] dark:bg-[#211C13]">
+              <Loader2 className="mx-auto h-7 w-7 animate-spin text-[#C85A17] dark:text-[#E2B459]" />
+              <p className="mt-2.5 text-sm font-semibold text-[#4E3614] dark:text-[#F0DCAD]">
+                सामुद्रिक शास्त्र AI आपकी हथेली का अध्ययन कर रहा है...
+              </p>
+              <p className="mt-1 text-xs text-[#7B5D32] dark:text-[#CBB58A]">
+                दायाँ/बायाँ हाथ, पुरुष/महिला अनुमान, 4 प्रमुख रेखाएँ, विवाह व विदेश योग, विशेष चिह्न और 6 पर्वत देखे जा रहे हैं।
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Local History */}
+        {history.length > 0 && (
+          <div className="border-t border-[#EFE8DA] px-6 py-4 sm:px-8 dark:border-[#24322E]">
+            <p className="mb-2.5 text-xs font-semibold text-[#55635F] dark:text-[#9EB0AA]">
+              पिछली हस्तरेखा रिपोर्ट (इस फ़ोन पर सहेजी गई)
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {history.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="inline-flex items-center overflow-hidden rounded-xl border border-[#DFD8C8] bg-[#FAF8F2] dark:border-[#2C3A35] dark:bg-[#111817]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleOpenHistory(entry)}
+                    className="inline-flex min-h-[40px] items-center gap-2 px-2.5 text-xs font-medium text-[#17211F] hover:bg-black/5 cursor-pointer dark:text-[#EAE6DC] dark:hover:bg-white/5"
+                  >
+                    {entry.thumbnailDataUrl && (
+                      <img
+                        src={entry.thumbnailDataUrl}
+                        alt=""
+                        className="h-6 w-6 rounded object-cover"
+                      />
+                    )}
+                    <span>
+                      {entry.userName || 'हथेली'} · {entry.report.detectedHand.split(' ')[0]} ·{' '}
+                      {entry.createdAt}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteHistory(entry.id)}
+                    aria-label="रिपोर्ट हटाएँ"
+                    className="flex min-h-[40px] items-center px-2 text-[#8E655F] hover:bg-red-50 hover:text-red-700 cursor-pointer dark:hover:bg-red-950/40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Report Output */}
+      {report && (
+        <div ref={reportTopRef} className="space-y-6">
+          {!report.isPalmImage ? (
+            <section className="rounded-3xl border border-[#E7B7B1] bg-[#FDF1EF] p-6 dark:border-[#5D2E29] dark:bg-[#2F1917]">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="mt-0.5 h-6 w-6 shrink-0 text-[#9A2E25] dark:text-[#F4978E]" />
+                <div className="space-y-2">
+                  <h3 className="font-display text-xl font-semibold text-[#6E1F19] dark:text-[#F9C6C0]">
+                    यह फ़ोटो स्पष्ट मानव हथेली की नहीं लग रही है
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#7F2D27] dark:text-[#F0BDB7]">
+                    {report.imageQualityNote}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="mt-2 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#9A2E25] px-4 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    <Camera className="h-4 w-4" />
+                    <span>हथेली की साफ़ फ़ोटो लें</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          ) : (
+            <>
+              {/* Action Bar + Identity Detection Card */}
+              <section className="overflow-hidden rounded-3xl border border-[#DFD6C3] bg-[#FFFDF8] shadow-sm dark:border-[#24322E] dark:bg-[#17201E]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE2D2] bg-[#FAF5E9] px-6 py-4 dark:border-[#26322D] dark:bg-[#1C2521]">
+                  <div>
+                    <p className="text-xs font-semibold text-[#B35A14] dark:text-[#E2B459]">
+                      ॥ श्री हस्तरेखा फलदेश ॥
+                    </p>
+                    <h3 className="font-display text-2xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                      {reportOwner ? `${reportOwner} का हस्तरेखा विश्लेषण` : 'आपका संपूर्ण हस्तरेखा विश्लेषण'}
+                    </h3>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopy()}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#DFD6C3] bg-white px-3.5 text-xs font-semibold text-[#17211F] hover:bg-[#F4EFE3] cursor-pointer dark:border-[#2C3A35] dark:bg-[#17201E] dark:text-[#EAE6DC]"
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                          <span>कॉपी हुआ</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>कॉपी</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleShare()}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1A4A43] px-3.5 text-xs font-semibold text-white hover:bg-[#133833] cursor-pointer dark:bg-[#E2B459] dark:text-[#101615]"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      <span>शेयर करें</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Detected Hand + Gender + Element Grid */}
+                <div className="grid grid-cols-1 gap-4 p-6 md:grid-cols-3">
+                  <div className="rounded-2xl border border-[#E5DEC9] bg-[#FAF8F2] p-4 dark:border-[#2C3A35] dark:bg-[#111817]">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#8C5A1E] dark:text-[#E2B459]">
+                      <Hand className="h-4 w-4" />
+                      <span>कौन सा हाथ है?</span>
+                    </div>
+                    <p className="font-display mt-1.5 text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                      {report.detectedHand}
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#4F5D59] dark:text-[#B4C1BC]">
+                      {report.handSideExplanation}
+                    </p>
+                    <p className="mt-2 rounded-lg bg-[#EFE8DA] px-2.5 py-1.5 text-[11px] leading-snug text-[#4E3B1C] dark:bg-[#1E2723] dark:text-[#DDD1B3]">
+                      {report.dominantNote}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#E5DEC9] bg-[#FAF8F2] p-4 dark:border-[#2C3A35] dark:bg-[#111817]">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#8C5A1E] dark:text-[#E2B459]">
+                      <UserCheck className="h-4 w-4" />
+                      <span>पुरुष / महिला अनुमान</span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <p className="font-display text-xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.estimatedGender}
+                      </p>
+                      <span className="rounded-md bg-[#EAE2D2] px-2 py-0.5 text-[11px] font-semibold text-[#5E4A22] dark:bg-[#24312D] dark:text-[#E2B459]">
+                        संभावना: {report.genderConfidence}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#4F5D59] dark:text-[#B4C1BC]">
+                      {report.genderBasis}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#E5DEC9] bg-[#FAF8F2] p-4 dark:border-[#2C3A35] dark:bg-[#111817]">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#8C5A1E] dark:text-[#E2B459]">
+                      <Compass className="h-4 w-4" />
+                      <span>हथेली प्रकार व फ़ोटो स्पष्टता</span>
+                    </div>
+                    <p className="font-display mt-1.5 text-lg font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                      {report.palmElement}
+                    </p>
+                    <p className="mt-1.5 text-xs font-semibold text-[#1A4A43] dark:text-[#86DFB2]">
+                      फ़ोटो गुणवत्ता: {report.imageQuality}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[#4F5D59] dark:text-[#B4C1BC]">
+                      {report.imageQualityNote}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Overall Future Summary + Life Vitality */}
+                <div className="border-t border-[#EFE8DA] px-6 py-5 dark:border-[#24322E]">
+                  <h4 className="font-display text-lg font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    संपूर्ण भविष्य सार एवं जीवन ऊर्जा
+                  </h4>
+                  <p className="storybook-prose-hi mt-2 text-sm leading-relaxed text-[#3B4945] dark:text-[#C5CFCC]">
+                    {report.overallSummary}
+                  </p>
+                  <div className="mt-3 rounded-xl border border-[#E5D7BA] bg-[#FAF4E7] p-3.5 text-sm leading-relaxed text-[#4C3817] dark:border-[#3E3524] dark:bg-[#1E1C16] dark:text-[#E5D5B4]">
+                    <span className="font-semibold">ऊर्जा एवं जीवन काल संकेत: </span>
+                    {report.estimatedLifeVitality}
+                  </div>
+
+                  {/* Future Timeline */}
+                  {report.futureTimeline.length > 0 && (
+                    <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {report.futureTimeline.map((phase, idx) => (
+                        <div
+                          key={`${phase.period}-${idx}`}
+                          className="rounded-2xl border border-[#E5DEC9] bg-white p-4 dark:border-[#2C3A35] dark:bg-[#111817]"
+                        >
+                          <p className="text-xs font-semibold text-[#C85A17] dark:text-[#E2B459]">
+                            {phase.period}
+                          </p>
+                          <p className="mt-0.5 text-sm font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                            {phase.focus}
+                          </p>
+                          <p className="mt-1.5 text-xs leading-relaxed text-[#4B5955] dark:text-[#B4C1BC]">
+                            {phase.prediction}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Section 1: 4 Major Lines */}
+              <section className="space-y-4">
+                <h3 className="font-display text-2xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                  1. जीवन के मुख्य पहलू (प्रमुख रेखाएँ)
+                </h3>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <LineDetailCard
+                    reading={report.majorLines.lifeLine}
+                    icon={<Heart className="h-5 w-5 text-[#1A5D3A] dark:text-[#7CE0A6]" />}
+                    accentColor="bg-[#E6F4EC] dark:bg-[#173626]"
+                  />
+                  <LineDetailCard
+                    reading={report.majorLines.headLine}
+                    icon={<Brain className="h-5 w-5 text-[#1D4ED8] dark:text-[#93C5FD]" />}
+                    accentColor="bg-[#E8F0FE] dark:bg-[#1B2B46]"
+                  />
+                  <LineDetailCard
+                    reading={report.majorLines.heartLine}
+                    icon={<Heart className="h-5 w-5 text-[#B42318] dark:text-[#FDA29B]" />}
+                    accentColor="bg-[#FEECEB] dark:bg-[#3A1E1B]"
+                  />
+                  <LineDetailCard
+                    reading={report.majorLines.fateAndSunLine}
+                    icon={<Briefcase className="h-5 w-5 text-[#9A5B0A] dark:text-[#F3C969]" />}
+                    accentColor="bg-[#FEF5E2] dark:bg-[#362814]"
+                  />
+                </div>
+              </section>
+
+              {/* Section 2: Special Lines & Signs */}
+              <section className="space-y-4">
+                <h3 className="font-display text-2xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                  2. अन्य विशेष रेखाएँ और चिह्न
+                </h3>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <LineDetailCard
+                    reading={report.specialLines.marriageAndChildren}
+                    icon={<Users className="h-5 w-5 text-[#9D174D] dark:text-[#F9A8D4]" />}
+                    accentColor="bg-[#FCE7F3] dark:bg-[#3B1B2E]"
+                  />
+                  <LineDetailCard
+                    reading={report.specialLines.travelAndForeign}
+                    icon={<Plane className="h-5 w-5 text-[#0E7490] dark:text-[#67E8F9]" />}
+                    accentColor="bg-[#E0F2FE] dark:bg-[#14303B]"
+                  />
+                </div>
+
+                {report.specialLines.specialSigns.length > 0 && (
+                  <div className="rounded-3xl border border-[#E5DEC9] bg-[#FFFDF8] p-5 sm:p-6 dark:border-[#24322E] dark:bg-[#17201E]">
+                    <h4 className="font-display text-lg font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                      हथेली के विशेष चिह्न (त्रिभुज, क्रॉस, द्वीप, मछली आदि)
+                    </h4>
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {report.specialLines.specialSigns.map((sign, idx) => (
+                        <div
+                          key={`${sign.signName}-${idx}`}
+                          className="rounded-2xl border border-[#ECE4D4] bg-[#FAF8F2] p-4 dark:border-[#2C3A35] dark:bg-[#111817]"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-sm font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                              {sign.signName}
+                            </p>
+                            <span
+                              className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${signNatureClasses(sign.nature)}`}
+                            >
+                              {sign.nature}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] font-medium text-[#7B6947] dark:text-[#D5BC8A]">
+                            स्थान: {sign.location}
+                          </p>
+                          <p className="mt-1.5 text-xs leading-relaxed text-[#43514D] dark:text-[#B9C5C1]">
+                            {sign.meaning}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* Section 3: Mounts & Hand Shape */}
+              <section className="space-y-4">
+                <h3 className="font-display text-2xl font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                  3. पर्वत (Mounts) और उंगलियों की बनावट
+                </h3>
+
+                <div className="rounded-3xl border border-[#E5DEC9] bg-[#FFFDF8] p-5 sm:p-6 dark:border-[#24322E] dark:bg-[#17201E]">
+                  <div className="mb-4 flex items-center gap-2">
+                    <Mountain className="h-5 w-5 text-[#1A4A43] dark:text-[#E2B459]" />
+                    <h4 className="font-display text-lg font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                      ग्रहों का प्रभाव — सभी 6 प्रमुख पर्वत
+                    </h4>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {report.mounts.map((m, idx) => (
+                      <div
+                        key={`${m.mountName}-${idx}`}
+                        className="rounded-2xl border border-[#ECE4D4] bg-[#FAF8F2] p-4 dark:border-[#2C3A35] dark:bg-[#111817]"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                              {m.mountName}
+                            </p>
+                            <p className="text-[11px] text-[#6B7773] dark:text-[#98A7A2]">
+                              ग्रह: {m.planet}
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${mountProminenceClasses(m.prominence)}`}
+                          >
+                            {m.prominence}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-[#43514D] dark:text-[#B9C5C1]">
+                          {m.meaning}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Hand shape, fingers, thumb, personality */}
+                <div className="rounded-3xl border border-[#E5DEC9] bg-[#FFFDF8] p-5 sm:p-6 dark:border-[#24322E] dark:bg-[#17201E]">
+                  <h4 className="font-display text-lg font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    स्वभाव और व्यक्तित्व (हथेली, उंगलियाँ और अंगूठा)
+                  </h4>
+                  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div className="rounded-2xl bg-[#FAF8F2] p-4 dark:bg-[#111817]">
+                      <p className="text-xs font-semibold text-[#8C5A1E] dark:text-[#E2B459]">
+                        हथेली का आकार और रंग
+                      </p>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#3B4945] dark:text-[#C5CFCC]">
+                        {report.handAndFingersProfile.palmShapeAndColor}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF8F2] p-4 dark:bg-[#111817]">
+                      <p className="text-xs font-semibold text-[#8C5A1E] dark:text-[#E2B459]">
+                        उंगलियों की लंबाई व बनावट
+                      </p>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#3B4945] dark:text-[#C5CFCC]">
+                        {report.handAndFingersProfile.fingersLengthAndShape}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF8F2] p-4 dark:bg-[#111817]">
+                      <p className="text-xs font-semibold text-[#8C5A1E] dark:text-[#E2B459]">
+                        अंगूठा और इच्छाशक्ति
+                      </p>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#3B4945] dark:text-[#C5CFCC]">
+                        {report.handAndFingersProfile.thumbAndWillpower}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="storybook-prose-hi mt-4 text-sm leading-relaxed text-[#3B4945] dark:text-[#C5CFCC]">
+                    <span className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                      व्यक्तित्व सारांश:{' '}
+                    </span>
+                    {report.handAndFingersProfile.personalitySummary}
+                  </p>
+                </div>
+              </section>
+
+              {/* Lucky Points & Remedies */}
+              <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="rounded-3xl border border-[#E5DEC9] bg-[#FFFDF8] p-5 sm:p-6 dark:border-[#24322E] dark:bg-[#17201E]">
+                  <h4 className="font-display text-lg font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                    हस्तरेखा अनुसार शुभ तत्व
+                  </h4>
+                  <dl className="mt-3 divide-y divide-[#EFE8DA] text-sm dark:divide-[#26322D]">
+                    <div className="flex justify-between py-2.5">
+                      <dt className="text-[#5E6B67] dark:text-[#98A7A2]">शुभ रंग</dt>
+                      <dd className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.luckyPoints.luckyColor}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between py-2.5">
+                      <dt className="text-[#5E6B67] dark:text-[#98A7A2]">शुभ वार</dt>
+                      <dd className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.luckyPoints.luckyDay}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between py-2.5">
+                      <dt className="text-[#5E6B67] dark:text-[#98A7A2]">शुभ अंक</dt>
+                      <dd className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.luckyPoints.luckyNumber}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between py-2.5">
+                      <dt className="text-[#5E6B67] dark:text-[#98A7A2]">शुभ दिशा</dt>
+                      <dd className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.luckyPoints.luckyDirection}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between py-2.5">
+                      <dt className="text-[#5E6B67] dark:text-[#98A7A2]">अनुकूल ग्रह</dt>
+                      <dd className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                        {report.luckyPoints.friendlyPlanet}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="rounded-3xl border border-[#E5DEC9] bg-[#FFFDF8] p-5 sm:p-6 dark:border-[#24322E] dark:bg-[#17201E]">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-5 w-5 text-[#1A4A43] dark:text-[#E2B459]" />
+                    <h4 className="font-display text-lg font-semibold text-[#17211F] dark:text-[#F0ECE2]">
+                      सरल सामुद्रिक उपाय एवं सुझाव
+                    </h4>
+                  </div>
+                  <ol className="mt-3 space-y-2.5 text-sm leading-relaxed text-[#3B4945] dark:text-[#C5CFCC]">
+                    {report.remedies.map((item, idx) => (
+                      <li key={idx} className="flex gap-2.5">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FAF2E1] text-xs font-semibold text-[#8C5A1E] dark:bg-[#2B261A] dark:text-[#E2B459]">
+                          {idx + 1}
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </section>
+
+              {/* Respectful disclaimer */}
+              <p className="rounded-2xl border border-[#EAE2D2] bg-[#FAF8F2] px-4 py-3 text-center text-xs leading-relaxed text-[#5E6B67] dark:border-[#24322E] dark:bg-[#141C1A] dark:text-[#98A7A2]">
+                {report.disclaimer}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

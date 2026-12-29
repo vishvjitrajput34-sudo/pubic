@@ -1,9 +1,11 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {lazy, Suspense, useCallback, useMemo, useState} from 'react';
 import {
   Check,
   Copy,
   Eye,
   FileDown,
+  Hand,
+  Loader2,
   Share2,
   Sparkles,
   Trash2,
@@ -16,10 +18,15 @@ import {buildKundliPatrikaHtml, exportKundliPdf} from '../lib/kundliPdf';
 import {AdUnit} from './AdUnit';
 import {KundliChartSvg} from './KundliChartSvg';
 
+const HastRekhaAiView = lazy(() =>
+  import('./HastRekhaAiView').then((mod) => ({default: mod.HastRekhaAiView}))
+);
+
 interface JanamKundliViewProps {
   onOpenBhakti?: () => void;
 }
 
+type KundliMode = 'kundli' | 'hast-rekha';
 type ReportTab = 'overview' | 'bhava' | 'dasha' | 'predictions' | 'extras' | 'pastlife';
 
 const STORAGE_KEY = 'lanternleaf:savedKundlis';
@@ -53,6 +60,7 @@ const REPORT_TABS: Array<{id: ReportTab; label: string}> = [
 ];
 
 export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) => {
+  const [kundliMode, setKundliMode] = useState<KundliMode>('kundli');
   const [name, setName] = useState('');
   const [dob, setDob] = useState('1998-05-15');
   const [birthTime, setBirthTime] = useState('06:30');
@@ -167,9 +175,59 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
   }, [handleCopy, report, shareSummary]);
 
   return (
-    <div className="space-y-8 pb-24 md:pb-12">
-      {/* Header + Form Section */}
-      <section className="overflow-hidden rounded-3xl border border-[#DFD6C3] bg-[#FFFDF8] shadow-sm dark:border-[#24322E] dark:bg-[#17201E]">
+    <div className="space-y-6 pb-24 md:pb-12">
+      {/* Mode Switcher: Janam Kundli vs Hast Rekha AI */}
+      <div
+        role="tablist"
+        aria-label="कुंडली और हस्तरेखा विकल्प"
+        className="grid grid-cols-2 gap-2 rounded-2xl border border-[#DFD6C3] bg-[#FAF5E9] p-1.5 dark:border-[#24322E] dark:bg-[#17201E]"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={kundliMode === 'kundli'}
+          onClick={() => setKundliMode('kundli')}
+          className={`inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors cursor-pointer ${
+            kundliMode === 'kundli'
+              ? 'bg-[#1A4A43] text-[#F6F4EF] shadow-xs dark:bg-[#E2B459] dark:text-[#101615]'
+              : 'text-[#4B5955] hover:bg-black/5 dark:text-[#B8C4BF] dark:hover:bg-white/5'
+          }`}
+        >
+          <Sparkles className="h-4 w-4 shrink-0" />
+          <span>जन्म कुंडली</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={kundliMode === 'hast-rekha'}
+          onClick={() => setKundliMode('hast-rekha')}
+          className={`inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors cursor-pointer ${
+            kundliMode === 'hast-rekha'
+              ? 'bg-[#C85A17] text-white shadow-xs dark:bg-[#E2B459] dark:text-[#101615]'
+              : 'text-[#4B5955] hover:bg-black/5 dark:text-[#B8C4BF] dark:hover:bg-white/5'
+          }`}
+        >
+          <Hand className="h-4 w-4 shrink-0" />
+          <span>हस्तरेखा AI</span>
+        </button>
+      </div>
+
+      {kundliMode === 'hast-rekha' ? (
+        <Suspense
+          fallback={
+            <div className="flex flex-col items-center justify-center gap-2 rounded-3xl border border-[#DFD6C3] bg-[#FFFDF8] p-12 text-sm text-[#4B5955] dark:border-[#24322E] dark:bg-[#17201E] dark:text-[#B8C4BF]">
+              <Loader2 className="h-6 w-6 animate-spin text-[#C85A17] dark:text-[#E2B459]" />
+              <span>हस्तरेखा AI खुल रहा है...</span>
+            </div>
+          }
+        >
+          <HastRekhaAiView />
+        </Suspense>
+      ) : (
+        <>
+          {/* Header + Form Section */}
+          <section className="overflow-hidden rounded-3xl border border-[#DFD6C3] bg-[#FFFDF8] shadow-sm dark:border-[#24322E] dark:bg-[#17201E]">
         <div className="border-b border-[#EAE2D2] bg-[#FAF5E9] px-6 py-6 sm:px-8 dark:border-[#26322D] dark:bg-[#1C2521]">
           <p className="text-xs font-semibold tracking-wide text-[#8C5A1E] dark:text-[#E2B459]">
             वैदिक ज्योतिष · लाहिड़ी अयनांश · 100% ऑफ़लाइन गणना
@@ -1270,6 +1328,8 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
             />
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );
