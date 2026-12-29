@@ -179,8 +179,8 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
   const [title, setTitle] = useState(initial.titleHi);
   const [message, setMessage] = useState(initial.messageHi);
   const [footerTag, setFooterTag] = useState(initial.footerTag);
-  const [senderName, setSenderName] = useState('विश्वजीत कुमार सिंह');
-  const [senderSubtitle, setSenderSubtitle] = useState('हार्दिक शुभकामनाओं सहित');
+  const [senderName, setSenderName] = useState('');
+  const [senderSubtitle, setSenderSubtitle] = useState('');
   const [senderMeta, setSenderMeta] = useState('');
 
   // Visuals & photo editing
@@ -196,7 +196,7 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
   const [frame, setFrame] = useState<FrameId>('double');
 
   // Corner Name & Photo Badge Controls
-  const [showCornerBadge, setShowCornerBadge] = useState(true);
+  const [showCornerBadge, setShowCornerBadge] = useState(false);
   const [cornerPos, setCornerPos] = useState<CornerPos>('bottom-left');
   const [avatarShape, setAvatarShape] = useState<AvatarShape>('circle');
   const [avatarSize, setAvatarSize] = useState(112); // 72..160
@@ -857,7 +857,7 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
     const canvas = canvasRef.current;
     if (!canvas) return;
     setSharing(true);
-    const caption = `${title}\n\n${message}${senderName.trim() ? `\n\n— ${senderName.trim()}` : ''}`;
+    const caption = `${title}\n\n${message}${showCornerBadge && senderName.trim() ? `\n\n— ${senderName.trim()}` : ''}`;
     try {
       const mime =
         exportFormat === 'jpeg'
@@ -891,7 +891,7 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
   };
 
   const handleCopyText = async () => {
-    const caption = `${title}\n\n${message}${senderName.trim() ? `\n\n— ${senderName.trim()}` : ''}`;
+    const caption = `${title}\n\n${message}${showCornerBadge && senderName.trim() ? `\n\n— ${senderName.trim()}` : ''}`;
     try {
       await navigator.clipboard.writeText(caption);
       setCopied(true);
@@ -1612,7 +1612,11 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
                     <input
                       type="text"
                       value={senderName}
-                      onChange={(e) => setSenderName(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSenderName(val);
+                        if (val.trim()) setShowCornerBadge(true);
+                      }}
                       placeholder="अपना नाम लिखें"
                       className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                     />
@@ -1622,7 +1626,11 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
                     <input
                       type="text"
                       value={senderSubtitle}
-                      onChange={(e) => setSenderSubtitle(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSenderSubtitle(val);
+                        if (val.trim()) setShowCornerBadge(true);
+                      }}
                       placeholder="हार्दिक शुभकामनाओं सहित"
                       className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                     />
@@ -1632,7 +1640,11 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
                     <input
                       type="text"
                       value={senderMeta}
-                      onChange={(e) => setSenderMeta(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSenderMeta(val);
+                        if (val.trim()) setShowCornerBadge(true);
+                      }}
                       placeholder="जैसे: खगड़िया, बिहार"
                       className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                     />
@@ -1811,7 +1823,11 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
                     <input
                       type="text"
                       value={senderName}
-                      onChange={(e) => setSenderName(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSenderName(val);
+                        if (val.trim()) setShowCornerBadge(true);
+                      }}
                       placeholder="अपना नाम लिखें"
                       className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                     />
@@ -1821,7 +1837,11 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
                     <input
                       type="text"
                       value={senderSubtitle}
-                      onChange={(e) => setSenderSubtitle(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSenderSubtitle(val);
+                        if (val.trim()) setShowCornerBadge(true);
+                      }}
                       placeholder="शुभकामनाओं सहित"
                       className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                     />
