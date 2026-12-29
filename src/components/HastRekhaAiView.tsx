@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {
   AlertCircle,
   Brain,
@@ -7,6 +8,10 @@ import {
   Check,
   Compass,
   Copy,
+  Eye,
+  FileDown,
+  Flashlight,
+  FlashlightOff,
   FolderOpen,
   Hand,
   Heart,
@@ -23,6 +28,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import {buildHastRekhaPatrikaHtml, exportHastRekhaPdf} from '../lib/hastRekhaPdf';
 import type {
   HastRekhaReport,
   LineReading,
@@ -257,41 +263,118 @@ export const HastRekhaAiView: React.FC = () => {
   const [report, setReport] = useState<HastRekhaReport | null>(null);
   const [reportOwner, setReportOwner] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [history, setHistory] = useState<SavedHastRekhaEntry[]>(loadHistory);
 
-  // Live camera state
+  // Live camera & torch state
   const [cameraOpen, setCameraOpen] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchMessage, setTorchMessage] = useState<string | null>(null);
+  const [shutterFlash, setShutterFlash] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const captureInputRef = useRef<HTMLInputElement | null>(null);
   const reportTopRef = useRef<HTMLDivElement | null>(null);
+  const torchMsgTimerRef = useRef<number | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
+  const pdfNoticeTimerRef = useRef<number | null>(null);
+  const torchCheckTimerRef = useRef<number | null>(null);
+
+  const showTorchFeedback = useCallback((msg: string) => {
+    setTorchMessage(msg);
+    if (torchMsgTimerRef.current) {
+      window.clearTimeout(torchMsgTimerRef.current);
+    }
+    torchMsgTimerRef.current = window.setTimeout(() => {
+      setTorchMessage(null);
+      torchMsgTimerRef.current = null;
+    }, 2800);
+  }, []);
 
   const stopCameraStream = useCallback(() => {
+    if (torchCheckTimerRef.current) {
+      window.clearTimeout(torchCheckTimerRef.current);
+      torchCheckTimerRef.current = null;
+    }
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
+      const tracks = streamRef.current.getTracks();
+      tracks.forEach((track) => {
+        if (track.kind === 'video') {
+          try {
+            const caps = track.getCapabilities?.() as
+              | (MediaTrackCapabilities & {torch?: boolean})
+              | undefined;
+            if (caps?.torch) {
+              void track
+                .applyConstraints({
+                  advanced: [{torch: false} as MediaTrackConstraintSet],
+                })
+                .catch(() => {});
+            }
+          } catch {
+            // Ignore torch reset errors on unsupported devices
+          }
+        }
+        track.stop();
+      });
       streamRef.current = null;
     }
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
     setCameraReady(false);
+    setTorchOn(false);
+    setTorchSupported(false);
+    setTorchMessage(null);
   }, []);
 
   useEffect(() => {
     return () => {
+      if (torchMsgTimerRef.current) window.clearTimeout(torchMsgTimerRef.current);
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+      if (pdfNoticeTimerRef.current) window.clearTimeout(pdfNoticeTimerRef.current);
+      if (torchCheckTimerRef.current) window.clearTimeout(torchCheckTimerRef.current);
       stopCameraStream();
     };
   }, [stopCameraStream]);
+
+  // Lock background page scroll when full-screen camera or PDF preview is open
+  useEffect(() => {
+    if (!cameraOpen && !showPdfPreview) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showPdfPreview) {
+          setShowPdfPreview(false);
+        } else if (cameraOpen) {
+          stopCameraStream();
+          setCameraOpen(false);
+          setCameraError(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [cameraOpen, showPdfPreview, stopCameraStream]);
 
   const startCamera = useCallback(
     async (mode: 'environment' | 'user') => {
       setCameraError(null);
       setError(null);
       setCameraReady(false);
+      setTorchOn(false);
+      setTorchSupported(false);
+      setTorchMessage(null);
       stopCameraStream();
 
       if (
@@ -315,10 +398,48 @@ export const HastRekhaAiView: React.FC = () => {
           audio: false,
         });
         streamRef.current = stream;
+
+        const videoTrack = stream.getVideoTracks()[0];
+        const detectTorch = () => {
+          if (!videoTrack || videoTrack.readyState !== 'live') return;
+          try {
+            const caps = videoTrack.getCapabilities?.() as
+              | (MediaTrackCapabilities & {torch?: boolean; focusMode?: string[]})
+              | undefined;
+            if (typeof caps?.torch === 'boolean' && caps.torch) {
+              setTorchSupported(true);
+            }
+          } catch {
+            // getCapabilities may throw on older browsers
+          }
+        };
+
+        detectTorch();
+
+        // Enable continuous autofocus where available for sharper palm lines
+        if (videoTrack) {
+          try {
+            const caps = videoTrack.getCapabilities?.() as
+              | (MediaTrackCapabilities & {focusMode?: string[]})
+              | undefined;
+            if (caps?.focusMode?.includes('continuous')) {
+              void videoTrack
+                .applyConstraints({
+                  advanced: [{focusMode: 'continuous'} as MediaTrackConstraintSet],
+                })
+                .catch(() => {});
+            }
+          } catch {
+            // Ignore focus constraint errors
+          }
+        }
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
           setCameraReady(true);
+          // Re-check torch after stream starts (Android Chrome sometimes populates it slightly later)
+          torchCheckTimerRef.current = window.setTimeout(detectTorch, 320);
         }
       } catch (err: unknown) {
         const name = (err as {name?: string})?.name ?? '';
@@ -335,6 +456,33 @@ export const HastRekhaAiView: React.FC = () => {
     },
     [stopCameraStream]
   );
+
+  const handleToggleTorch = useCallback(async () => {
+    const track = streamRef.current?.getVideoTracks()?.[0];
+    if (!track || track.readyState !== 'live') {
+      showTorchFeedback('कैमरा अभी तैयार नहीं है।');
+      return;
+    }
+
+    if (facingMode === 'user' && !torchSupported) {
+      showTorchFeedback('टॉर्च केवल पिछले (Rear) कैमरे में उपलब्ध है।');
+      return;
+    }
+
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{torch: next} as MediaTrackConstraintSet],
+      });
+      setTorchOn(next);
+      setTorchSupported(true);
+      showTorchFeedback(next ? 'टॉर्च चालू हो गई' : 'टॉर्च बंद हो गई');
+    } catch {
+      setTorchOn(false);
+      setTorchSupported(false);
+      showTorchFeedback('इस डिवाइस या ब्राउज़र में टॉर्च समर्थित नहीं है।');
+    }
+  }, [facingMode, showTorchFeedback, torchOn, torchSupported]);
 
   const handleOpenCamera = useCallback(() => {
     setCameraOpen(true);
@@ -359,6 +507,13 @@ export const HastRekhaAiView: React.FC = () => {
       return;
     }
     try {
+      setShutterFlash(true);
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = window.setTimeout(() => {
+        setShutterFlash(false);
+        flashTimerRef.current = null;
+      }, 190);
+
       const compressed = await compressImageFile(videoRef.current);
       setPreviewUrl(compressed.dataUrl);
       setImageBase64(compressed.base64);
@@ -366,8 +521,12 @@ export const HastRekhaAiView: React.FC = () => {
       setThumbUrl(compressed.thumbUrl);
       setReport(null);
       setError(null);
-      handleCloseCamera();
+      setShowPdfPreview(false);
+      window.setTimeout(() => {
+        handleCloseCamera();
+      }, 130);
     } catch (err: unknown) {
+      setShutterFlash(false);
       setCameraError(err instanceof Error ? err.message : 'फ़ोटो कैप्चर नहीं हो सकी।');
     }
   }, [handleCloseCamera]);
@@ -499,6 +658,36 @@ export const HastRekhaAiView: React.FC = () => {
     await handleCopy();
   }, [handleCopy, reportOwner, shareText]);
 
+  const pdfPreviewHtml = useMemo(() => {
+    if (!showPdfPreview || !report?.isPalmImage) return '';
+    return buildHastRekhaPatrikaHtml({
+      report,
+      userName: reportOwner || undefined,
+      palmPhotoUrl: previewUrl,
+    });
+  }, [previewUrl, report, reportOwner, showPdfPreview]);
+
+  const handleExportPdf = useCallback(() => {
+    if (!report?.isPalmImage) return;
+    exportHastRekhaPdf(
+      {
+        report,
+        userName: reportOwner || undefined,
+        palmPhotoUrl: previewUrl,
+      },
+      (msg) => {
+        setPdfNotice(msg);
+        if (pdfNoticeTimerRef.current) {
+          window.clearTimeout(pdfNoticeTimerRef.current);
+        }
+        pdfNoticeTimerRef.current = window.setTimeout(() => {
+          setPdfNotice(null);
+          pdfNoticeTimerRef.current = null;
+        }, 4500);
+      }
+    );
+  }, [previewUrl, report, reportOwner]);
+
   const handleOpenHistory = useCallback((entry: SavedHastRekhaEntry) => {
     setReport(entry.report);
     setReportOwner(entry.userName ?? '');
@@ -506,6 +695,8 @@ export const HastRekhaAiView: React.FC = () => {
       setPreviewUrl(entry.thumbnailDataUrl);
     }
     setError(null);
+    setShowPdfPreview(false);
+    setPdfNotice(null);
     window.setTimeout(() => {
       reportTopRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'});
     }, 100);
@@ -590,93 +781,8 @@ export const HastRekhaAiView: React.FC = () => {
             </button>
           </div>
 
-          {/* Live Camera Viewfinder */}
-          {cameraOpen && (
-            <div className="overflow-hidden rounded-2xl border border-[#C8B99D] bg-[#0F1413] p-3 text-white sm:p-4">
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-[#E8DFC9]">
-                  हथेली को रोशनी में सीधे फ्रेम के बीच रखें (पिछला कैमरा सबसे सटीक है)
-                </p>
-                <button
-                  type="button"
-                  onClick={handleCloseCamera}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
-                  aria-label="कैमरा बंद करें"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {cameraError ? (
-                <div className="space-y-3 rounded-xl border border-amber-400/40 bg-amber-950/40 p-4 text-sm text-amber-100">
-                  <p>{cameraError}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => captureInputRef.current?.click()}
-                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#E2B459] px-4 text-xs font-semibold text-[#101615] cursor-pointer"
-                    >
-                      <Camera className="h-4 w-4" />
-                      <span>फ़ोन कैमरा खोलें</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-white/15 px-4 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      <FolderOpen className="h-4 w-4" />
-                      <span>गैलरी से चुनें</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="relative mx-auto aspect-[3/4] max-h-[420px] w-full max-w-[340px] overflow-hidden rounded-xl bg-black">
-                    <video
-                      ref={videoRef}
-                      playsInline
-                      muted
-                      autoPlay
-                      className="h-full w-full object-cover"
-                    />
-                    {/* Palm alignment guide */}
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                      <div className="h-[74%] w-[68%] rounded-[44%_44%_36%_36%] border-2 border-dashed border-[#E2B459]/80 shadow-[0_0_0_999px_rgba(0,0,0,0.28)]" />
-                    </div>
-                    {!cameraReady && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 text-xs text-white/90">
-                        <Loader2 className="h-5 w-5 animate-spin text-[#E2B459]" />
-                        <span>कैमरा शुरू हो रहा है...</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={handleFlipCamera}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/15 px-4 text-xs font-semibold text-white hover:bg-white/25 cursor-pointer"
-                    >
-                      <SwitchCamera className="h-4 w-4" />
-                      <span>कैमरा बदलें</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleCapturePhoto()}
-                      disabled={!cameraReady}
-                      className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#E2B459] px-6 text-sm font-semibold text-[#101615] hover:bg-[#EBC474] disabled:opacity-50 cursor-pointer"
-                    >
-                      <Camera className="h-4 w-4" />
-                      <span>फ़ोटो खींचें</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
           {/* Photo tips */}
-          {!previewUrl && !cameraOpen && (
+          {!previewUrl && (
             <div className="rounded-2xl border border-[#EDE6D6] bg-[#FAF7F0] p-4 text-xs leading-relaxed text-[#52605C] dark:border-[#24322E] dark:bg-[#131B19] dark:text-[#A4B3AE]">
               <p className="font-semibold text-[#17211F] dark:text-[#EAE6DC]">
                 सटीक परिणाम के लिए सुझाव:
@@ -869,13 +975,35 @@ export const HastRekhaAiView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void handleShare()}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1A4A43] px-3.5 text-xs font-semibold text-white hover:bg-[#133833] cursor-pointer dark:bg-[#E2B459] dark:text-[#101615]"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1A4A43] px-3.5 text-xs font-semibold text-white hover:bg-[#133833] cursor-pointer dark:bg-[#235F56]"
                     >
                       <Share2 className="h-3.5 w-3.5" />
                       <span>शेयर करें</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowPdfPreview(true)}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D9822B] bg-[#FFF8EB] px-3.5 text-xs font-semibold text-[#A64B0F] hover:bg-[#FDEFD4] cursor-pointer dark:border-[#E2B459]/50 dark:bg-[#272015] dark:text-[#F1C974]"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>PDF प्रीव्यू</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportPdf}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C85A17] px-3.5 text-xs font-semibold text-white hover:bg-[#AE4D12] cursor-pointer"
+                    >
+                      <FileDown className="h-3.5 w-3.5" />
+                      <span>PDF सेव करें</span>
+                    </button>
                   </div>
                 </div>
+
+                {pdfNotice && (
+                  <div className="border-b border-[#EFE2C6] bg-[#FFF8E6] px-6 py-2.5 text-xs font-medium text-[#7C4710] dark:border-[#3D311E] dark:bg-[#211B11] dark:text-[#F1C974]">
+                    {pdfNotice}
+                  </div>
+                )}
 
                 {/* Detected Hand + Gender + Element Grid */}
                 <div className="grid grid-cols-1 gap-4 p-6 md:grid-cols-3">
@@ -1199,6 +1327,288 @@ export const HastRekhaAiView: React.FC = () => {
           )}
         </div>
       )}
+      {/* Professional Full-Screen Palm Scanner Camera Modal */}
+      {cameraOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex flex-col bg-[#050807] text-white select-none"
+            role="dialog"
+            aria-modal="true"
+            aria-label="हस्तरेखा लाइव कैमरा स्कैनर"
+          >
+            {/* Top Controls Bar */}
+            <header className="relative z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/85 via-black/55 to-transparent px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 sm:px-6">
+              <button
+                type="button"
+                onClick={handleCloseCamera}
+                aria-label="कैमरा बंद करें"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition active:scale-95 hover:bg-white/25 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+
+              <div className="min-w-0 text-center">
+                <p className="truncate text-sm font-semibold tracking-wide text-white">
+                  हस्तरेखा स्कैनर
+                </p>
+                <p className="text-[11px] font-medium text-[#E2B459]">
+                  {facingMode === 'environment' ? 'पिछला कैमरा (Rear)' : 'सामने का कैमरा (Front)'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleToggleTorch()}
+                aria-label={torchOn ? 'टॉर्च बंद करें' : 'टॉर्च चालू करें'}
+                title={
+                  torchSupported
+                    ? torchOn
+                      ? 'टॉर्च बंद करें'
+                      : 'टॉर्च चालू करें'
+                    : 'टॉर्च जांचें / चालू करें'
+                }
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full backdrop-blur-md transition active:scale-95 cursor-pointer ${
+                  torchOn
+                    ? 'bg-[#E2B459] text-[#101615] shadow-[0_0_22px_rgba(226,180,89,0.6)]'
+                    : torchSupported
+                      ? 'bg-white/18 text-white hover:bg-white/28'
+                      : 'bg-white/10 text-white/65 hover:bg-white/20'
+                }`}
+              >
+                {torchOn ? (
+                  <Flashlight className="h-5 w-5" />
+                ) : (
+                  <FlashlightOff className="h-5 w-5" />
+                )}
+              </button>
+            </header>
+
+            {/* Full-screen Live Viewfinder */}
+            <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-black">
+              {cameraError ? (
+                <div className="mx-5 w-full max-w-sm space-y-4 rounded-3xl border border-[#E2B459]/35 bg-[#121917] p-6 text-center shadow-2xl">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E2B459]/15 text-[#E2B459]">
+                    <Camera className="h-6 w-6" />
+                  </div>
+                  <p className="text-sm leading-relaxed text-[#EDE6D6]">{cameraError}</p>
+                  <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+                    <button
+                      type="button"
+                      onClick={() => captureInputRef.current?.click()}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#E2B459] px-4 text-xs font-bold text-[#101615] cursor-pointer"
+                    >
+                      <Camera className="h-4 w-4" />
+                      <span>फ़ोन कैमरा खोलें</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleCloseCamera();
+                        fileInputRef.current?.click();
+                      }}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white/15 px-4 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      <FolderOpen className="h-4 w-4" />
+                      <span>गैलरी से चुनें</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <video
+                    ref={videoRef}
+                    playsInline
+                    muted
+                    autoPlay
+                    className={`h-full w-full object-cover ${
+                      facingMode === 'user' ? 'scale-x-[-1]' : ''
+                    }`}
+                  />
+
+                  {/* Palm Scanner Frame + SVG Hand Silhouette Guide */}
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6">
+                    <div className="relative flex aspect-[3/4] w-full max-w-[330px] items-center justify-center">
+                      {/* Soft outer dimming veil framed by 4 crisp amber corners */}
+                      <div className="absolute inset-0 rounded-[28px] shadow-[0_0_0_9999px_rgba(0,0,0,0.42)]" />
+
+                      {/* 4 amber corner scan brackets */}
+                      <span className="absolute top-0 left-0 h-9 w-9 rounded-tl-[24px] border-t-[3.5px] border-l-[3.5px] border-[#E2B459]" />
+                      <span className="absolute top-0 right-0 h-9 w-9 rounded-tr-[24px] border-t-[3.5px] border-r-[3.5px] border-[#E2B459]" />
+                      <span className="absolute bottom-0 left-0 h-9 w-9 rounded-bl-[24px] border-b-[3.5px] border-l-[3.5px] border-[#E2B459]" />
+                      <span className="absolute right-0 bottom-0 h-9 w-9 rounded-br-[24px] border-r-[3.5px] border-b-[3.5px] border-[#E2B459]" />
+
+                      {/* Translucent SVG palm outline guide */}
+                      <svg
+                        viewBox="0 0 240 320"
+                        className="h-[88%] w-[88%] opacity-75 drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          d="M78 292 L72 222 C54 206 34 186 24 166 C18 154 28 142 40 148 C50 153 58 164 68 175 L64 90 C63 76 83 74 86 89 L92 146 L94 46 C94 31 116 30 118 46 L118 140 L126 38 C127 23 149 23 150 39 L146 142 L158 58 C160 44 180 46 179 61 L168 168 L184 94 C188 80 208 85 204 100 L182 214 C178 238 168 262 162 292"
+                          stroke="#F6D98B"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeDasharray="7 5"
+                        />
+                        {/* Subtle palm crease alignment hints */}
+                        <path
+                          d="M92 210 C112 204 134 216 144 252"
+                          stroke="#E2B459"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          opacity="0.45"
+                        />
+                        <path
+                          d="M92 206 C116 196 142 198 162 208"
+                          stroke="#E2B459"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          opacity="0.45"
+                        />
+                        <path
+                          d="M168 182 C148 176 122 178 100 190"
+                          stroke="#E2B459"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          opacity="0.45"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+
+                  {/* Top guidance pill */}
+                  <div className="pointer-events-none absolute top-3 left-1/2 z-10 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col items-center gap-2">
+                    <div className="rounded-full bg-black/55 px-4 py-1.5 text-center text-xs font-medium text-[#F5ECD4] backdrop-blur-md">
+                      {torchOn
+                        ? 'टॉर्च चालू है · हथेली स्थिर रखें'
+                        : 'हथेली को सीधी रेखा में रखकर फ़ोटो लें'}
+                    </div>
+                    {torchMessage && (
+                      <div className="rounded-full bg-[#1C2421]/90 px-3.5 py-1 text-[11px] font-semibold text-[#F1C974] shadow-lg backdrop-blur-md">
+                        {torchMessage}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Shutter flash animation */}
+                  {shutterFlash && (
+                    <div className="pointer-events-none absolute inset-0 z-30 bg-white/85 transition-opacity duration-150" />
+                  )}
+
+                  {/* Camera initializing overlay */}
+                  {!cameraReady && (
+                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 bg-black/75 text-sm text-[#F5ECD4]">
+                      <Loader2 className="h-7 w-7 animate-spin text-[#E2B459]" />
+                      <span>कैमरा शुरू हो रहा है...</span>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Bottom Thumb-Friendly Control Dock */}
+            <footer className="relative z-20 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-6 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              <div className="mx-auto flex max-w-sm items-center justify-between">
+                {/* Gallery shortcut */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleCloseCamera();
+                    fileInputRef.current?.click();
+                  }}
+                  className="flex min-w-[68px] flex-col items-center gap-1.5 text-white/90 transition active:scale-95 hover:text-white cursor-pointer"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 backdrop-blur-md">
+                    <FolderOpen className="h-5 w-5" />
+                  </span>
+                  <span className="text-[11px] font-medium">गैलरी</span>
+                </button>
+
+                {/* Big Round Pro Shutter Button */}
+                <button
+                  type="button"
+                  onClick={() => void handleCapturePhoto()}
+                  disabled={!cameraReady || Boolean(cameraError)}
+                  aria-label="फ़ोटो खींचें"
+                  className="group relative flex h-[80px] w-[80px] items-center justify-center rounded-full border-[4px] border-white/95 p-1 shadow-[0_0_24px_rgba(0,0,0,0.65)] transition active:scale-90 disabled:opacity-45 cursor-pointer"
+                >
+                  <span className="h-full w-full rounded-full bg-[#FFFDF8] transition group-hover:bg-[#F3E2B5]" />
+                </button>
+
+                {/* Flip Camera Button */}
+                <button
+                  type="button"
+                  onClick={handleFlipCamera}
+                  className="flex min-w-[68px] flex-col items-center gap-1.5 text-white/90 transition active:scale-95 hover:text-white cursor-pointer"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 backdrop-blur-md">
+                    <SwitchCamera className="h-5 w-5" />
+                  </span>
+                  <span className="text-[11px] font-medium">बदलें</span>
+                </button>
+              </div>
+            </footer>
+          </div>,
+          document.body
+        )}
+
+      {/* Hast Rekha Patrika 7-Page PDF Preview Modal (Matches Janam Kundli style) */}
+      {showPdfPreview &&
+        report?.isPalmImage &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-sm sm:p-6"
+            onClick={() => setShowPdfPreview(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Hast Rekha PDF Preview"
+          >
+            <div
+              className="flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-[#DFD6C3] bg-[#FFFDF8] shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-[#EAE2D2] bg-[#F5820D] px-5 py-3.5 text-white">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold">
+                    ॥ श्री गणेशाय नमः ॥ — संपूर्ण हस्तरेखा पत्रिका प्रीव्यू
+                  </p>
+                  <p className="truncate text-[11px] text-[#FFF4D6]">
+                    सभी 7 पृष्ठ · पूरा हस्तरेखा फलदेश शामिल
+                    {reportOwner ? ` (${reportOwner})` : ''}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportPdf}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#C95B14] cursor-pointer"
+                  >
+                    <FileDown className="h-4 w-4" />
+                    <span>PDF सेव करें</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPdfPreview(false)}
+                    aria-label="बंद करें"
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+              </div>
+              <iframe
+                title="Hast Rekha Patrika PDF Preview"
+                srcDoc={pdfPreviewHtml}
+                className="h-full w-full flex-1 bg-[#FFFBF0]"
+              />
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
