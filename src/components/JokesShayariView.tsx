@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Heart,
+  ImagePlus,
   Plus,
   Search,
   Share2,
@@ -26,7 +27,19 @@ import {AdUnit} from './AdUnit';
 type SubMode = 'shayari' | 'jokes';
 const PAGE_SIZE = 12;
 
-export const JokesShayariView: React.FC = () => {
+export interface CreateCardFromShortTextPayload {
+  id: string;
+  source: 'shayari' | 'jokes';
+  category: string;
+  text: string;
+  author?: string;
+}
+
+interface JokesShayariViewProps {
+  onCreateCard?: (payload: CreateCardFromShortTextPayload) => void;
+}
+
+export const JokesShayariView: React.FC<JokesShayariViewProps> = ({onCreateCard}) => {
   const [mode, setMode] = useState<SubMode>('shayari');
   const [category, setCategory] = useState<string>('All');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -306,6 +319,24 @@ export const JokesShayariView: React.FC = () => {
               >
                 <Share2 className="h-4 w-4" />
               </button>
+              {onCreateCard && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onCreateCard({
+                      id: `spot-${mode}-${spotlightItem.id}-${Date.now()}`,
+                      source: mode,
+                      category: spotlightItem.category,
+                      text: spotlightItem.text,
+                      author: spotlightItem.author,
+                    })
+                  }
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#1A4A43] px-3 text-xs font-semibold text-[#F6F4EF] hover:opacity-90 dark:bg-[#E2B459] dark:text-[#101615] cursor-pointer"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  <span>कार्ड बनाएँ</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -540,16 +571,37 @@ export const JokesShayariView: React.FC = () => {
                       </button>
                     </div>
 
-                    {item.isCustom && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCustom(item.id)}
-                        className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-[#8C3B32] hover:bg-[#8C3B32]/10 dark:text-[#DF877D] cursor-pointer"
-                        aria-label="Delete custom entry"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {onCreateCard && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onCreateCard({
+                              id: `item-${mode}-${item.id}-${Date.now()}`,
+                              source: mode,
+                              category: item.category,
+                              text: item.text,
+                              author: item.author,
+                            })
+                          }
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1A4A43]/10 px-2.5 text-xs font-semibold text-[#1A4A43] hover:bg-[#1A4A43]/20 dark:bg-[#E2B459]/15 dark:text-[#E2B459] cursor-pointer"
+                          aria-label="Create card"
+                        >
+                          <ImagePlus className="h-3.5 w-3.5" />
+                          <span>कार्ड बनाएँ</span>
+                        </button>
+                      )}
+                      {item.isCustom && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCustom(item.id)}
+                          className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-[#8C3B32] hover:bg-[#8C3B32]/10 dark:text-[#DF877D] cursor-pointer"
+                          aria-label="Delete custom entry"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </article>
               );

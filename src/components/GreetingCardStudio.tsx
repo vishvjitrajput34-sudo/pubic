@@ -27,9 +27,53 @@ import {
   PHOTO_FILTERS,
   TOTAL_GREETING_TEMPLATES,
 } from '../data/greetingTemplates';
+import {INITIAL_JOKES, JOKE_CATEGORIES} from '../data/jokesData';
+import {INITIAL_SHAYARI, SHAYARI_CATEGORIES} from '../data/shayariData';
 import {compressImageFile} from '../lib/storage';
 
+export type CardTemplateSource = 'greeting' | 'shayari' | 'jokes';
+
+export interface GreetingCardDraft {
+  id: string;
+  source: CardTemplateSource;
+  title: string;
+  message: string;
+  footerTag?: string;
+  bgId?: string;
+}
+
+const getSuggestedBgId = (source: CardTemplateSource, category: string): string => {
+  if (source === 'shayari') {
+    const map: Record<string, string> = {
+      'मोहब्बत': 'img-moon-rose',
+      'ज़िंदगी': 'img-misty-peaks',
+      'प्रेरणा': 'img-chariot-sun',
+      'दोस्ती': 'img-tea-house',
+      'दर्द व तन्हाई': 'img-rain-station',
+      'यादें': 'img-vintage-paper',
+      'एटीट्यूड व स्वाभिमान': 'img-peacock-royal',
+      'खामोशी व रात': 'grad-indigo-night',
+    };
+    return map[category] ?? 'img-moon-rose';
+  }
+  if (source === 'jokes') {
+    const cleanCat = category.replace(/^चुटकुला\s*·\s*/, '');
+    const map: Record<string, string> = {
+      'स्कूल व पढ़ाई': 'img-comedy-pop',
+      'दोस्ती': 'grad-mango-pop',
+      'घर-परिवार': 'grad-teal-laugh',
+      'पति-पत्नी': 'img-golden-bokeh',
+      'डॉक्टर व मरीज़': 'img-ayurveda-nature',
+      'चतुर जवाब': 'img-tenali-court',
+      'ऑफ़िस व काम': 'grad-amber-sunset',
+    };
+    return map[cleanCat] ?? 'img-comedy-pop';
+  }
+  return 'img-chariot-sun';
+};
+
 type StudioTab = 'templates' | 'photo' | 'corner' | 'text';
+type BgFilter = 'all' | 'image' | 'gradient';
 type AspectId = 'square' | 'portrait' | 'story';
 type FrameId = 'none' | 'gold' | 'double' | 'corners';
 type CornerPos = 'bottom-left' | 'bottom-right' | 'bottom-center' | 'top-left' | 'top-right';
@@ -98,15 +142,21 @@ const loadHtmlImage = (src: string): Promise<HTMLImageElement> =>
     img.src = src;
   });
 
-export const GreetingCardStudio: React.FC = () => {
+interface GreetingCardStudioProps {
+  initialDraft?: GreetingCardDraft | null;
+}
+
+export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDraft}) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgFileRef = useRef<HTMLInputElement | null>(null);
   const avatarFileRef = useRef<HTMLInputElement | null>(null);
 
   const initial = GREETING_TEMPLATES[0];
   const [studioTab, setStudioTab] = useState<StudioTab>('templates');
+  const [templateSource, setTemplateSource] = useState<CardTemplateSource>('greeting');
+  const [bgFilter, setBgFilter] = useState<BgFilter>('all');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initial.id);
-  const [categoryFilter, setCategoryFilter] = useState<'all' | GreetingCategoryId>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(TEMPLATE_PAGE_SIZE);
 
@@ -556,12 +606,96 @@ export const GreetingCardStudio: React.FC = () => {
     return () => window.cancelAnimationFrame(rafId);
   }, [renderCard]);
 
-  // Filtered 5,000 templates list (deferred for lag-free mobile typing)
   const deferredSearch = useDeferredValue(searchQuery);
+  const appliedDraftIdRef = useRef<string | null>(null);
+
+  // Pre-fill card when user clicks "कार्ड बनाएँ" from Jokes & Shayari tab
+  useEffect(() => {
+    if (!initialDraft || appliedDraftIdRef.current === initialDraft.id) return;
+    appliedDraftIdRef.current = initialDraft.id;
+    setSelectedTemplateId(initialDraft.id);
+    setTemplateSource(initialDraft.source);
+    setTitle(initialDraft.title);
+    setMessage(initialDraft.message);
+    setFooterTag(initialDraft.footerTag ?? '');
+    setCustomPhotoUrl(null);
+    const targetBgId =
+      initialDraft.bgId ?? getSuggestedBgId(initialDraft.source, initialDraft.title);
+    const bgMeta = CARD_BACKGROUNDS.find((b) => b.id === targetBgId);
+    if (bgMeta) {
+      setBgId(bgMeta.id);
+      setTextColor(bgMeta.defaultTextColor);
+    }
+    setStudioTab('photo');
+  }, [initialDraft]);
+
+  // Unified template pool combining Greetings (5,000), Shayari (5,200), and Jokes (5,200)
+  const shayariAsTemplates = useMemo<GreetingTemplate[]>(
+    () =>
+      INITIAL_SHAYARI.map((item, idx) => {
+        const bgId = getSuggestedBgId('shayari', item.category);
+        const bgMeta = CARD_BACKGROUNDS.find((b) => b.id === bgId);
+        return {
+          id: `card-sh-${item.id}`,
+          index: idx + 1,
+          category: 'shayari' as GreetingCategoryId,
+          titleHi: item.category,
+          messageHi: item.text,
+          footerTag: item.author ? `— ${item.author}` : `हिंदी शायरी · ${item.category}`,
+          bgId,
+          textColor: bgMeta?.defaultTextColor ?? '#FFF4DE',
+        };
+      }),
+    []
+  );
+
+  const jokesAsTemplates = useMemo<GreetingTemplate[]>(
+    () =>
+      INITIAL_JOKES.map((item, idx) => {
+        const bgId = getSuggestedBgId('jokes', item.category);
+        const bgMeta = CARD_BACKGROUNDS.find((b) => b.id === bgId);
+        return {
+          id: `card-jk-${item.id}`,
+          index: idx + 1,
+          category: 'shayari' as GreetingCategoryId,
+          titleHi: `चुटकुला · ${item.category}`,
+          messageHi: item.text,
+          footerTag: 'हँसी-मज़ाक · Lanternleaf',
+          bgId,
+          textColor: bgMeta?.defaultTextColor ?? '#FFFFFF',
+        };
+      }),
+    []
+  );
+
+  const activeTemplatePool = useMemo(() => {
+    if (templateSource === 'shayari') return shayariAsTemplates;
+    if (templateSource === 'jokes') return jokesAsTemplates;
+    return GREETING_TEMPLATES;
+  }, [templateSource, shayariAsTemplates, jokesAsTemplates]);
+
+  const activeCategoryChips = useMemo(() => {
+    if (templateSource === 'shayari') {
+      return SHAYARI_CATEGORIES.slice(1).map((label) => ({id: label, label}));
+    }
+    if (templateSource === 'jokes') {
+      return JOKE_CATEGORIES.slice(1).map((label) => ({id: label, label}));
+    }
+    return GREETING_CATEGORIES.map((c) => ({id: c.id, label: c.labelHi}));
+  }, [templateSource]);
+
   const filteredTemplates = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
-    return GREETING_TEMPLATES.filter((t) => {
-      if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
+    return activeTemplatePool.filter((t) => {
+      if (categoryFilter !== 'all') {
+        if (templateSource === 'greeting') {
+          if (t.category !== categoryFilter) return false;
+        } else if (templateSource === 'shayari') {
+          if (t.titleHi !== categoryFilter) return false;
+        } else {
+          if (t.titleHi !== `चुटकुला · ${categoryFilter}`) return false;
+        }
+      }
       if (!q) return true;
       return (
         t.titleHi.toLowerCase().includes(q) ||
@@ -570,11 +704,19 @@ export const GreetingCardStudio: React.FC = () => {
         String(t.index) === q.replace('#', '')
       );
     });
-  }, [categoryFilter, deferredSearch]);
+  }, [activeTemplatePool, categoryFilter, deferredSearch, templateSource]);
 
   const visibleTemplates = useMemo(
     () => filteredTemplates.slice(0, visibleCount),
     [filteredTemplates, visibleCount]
+  );
+
+  const filteredBackgrounds = useMemo(
+    () =>
+      bgFilter === 'all'
+        ? CARD_BACKGROUNDS
+        : CARD_BACKGROUNDS.filter((b) => b.type === bgFilter),
+    [bgFilter]
   );
 
   const applyTemplate = (tpl: GreetingTemplate) => {
@@ -589,10 +731,13 @@ export const GreetingCardStudio: React.FC = () => {
   };
 
   const handleRandomTemplate = () => {
-    const pool = filteredTemplates.length > 0 ? filteredTemplates : GREETING_TEMPLATES;
+    const pool = filteredTemplates.length > 0 ? filteredTemplates : activeTemplatePool;
     const pick = pool[Math.floor(Math.random() * pool.length)];
     if (pick) applyTemplate(pick);
   };
+
+  const totalAllItems =
+    TOTAL_GREETING_TEMPLATES + INITIAL_SHAYARI.length + INITIAL_JOKES.length;
 
   const handleUploadFile = (
     file: File | undefined,
@@ -763,7 +908,7 @@ export const GreetingCardStudio: React.FC = () => {
             शुभकामना संदेश व फ़ोटो कार्ड स्टूडियो
           </h2>
           <p className="mt-1 text-sm text-[var(--app-muted)]">
-            {TOTAL_GREETING_TEMPLATES.toLocaleString('en-IN')} तैयार हिंदी टेम्पलेट · अपनी फ़ोटो लगाएँ, एडिट करें और तुरंत WhatsApp / PNG शेयर करें।
+            {totalAllItems.toLocaleString('en-IN')} तैयार हिंदी शुभकामना, शायरी व चुटकुले · {CARD_BACKGROUNDS.length} बैकग्राउंड · अपनी फ़ोटो लगाएँ और तुरंत शेयर करें।
           </p>
         </div>
         <button
@@ -928,9 +1073,44 @@ export const GreetingCardStudio: React.FC = () => {
           </div>
 
           <div className="p-4 sm:p-6">
-            {/* === TAB 1: 5,000 TEMPLATES === */}
+            {/* === TAB 1: 15,400+ TEMPLATES (GREETINGS + SHAYARI + JOKES) === */}
             {studioTab === 'templates' && (
               <div className="space-y-4">
+                {/* 3-Way Source Switcher */}
+                <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-bg)]/80 p-1">
+                  {(
+                    [
+                      {id: 'greeting', label: 'शुभकामनाएँ', count: TOTAL_GREETING_TEMPLATES},
+                      {id: 'shayari', label: 'शायरी', count: INITIAL_SHAYARI.length},
+                      {id: 'jokes', label: 'चुटकुले', count: INITIAL_JOKES.length},
+                    ] as const
+                  ).map((src) => {
+                    const active = templateSource === src.id;
+                    return (
+                      <button
+                        key={src.id}
+                        type="button"
+                        onClick={() => {
+                          setTemplateSource(src.id);
+                          setCategoryFilter('all');
+                          setSearchQuery('');
+                          setVisibleCount(TEMPLATE_PAGE_SIZE);
+                        }}
+                        className={`flex min-h-[40px] flex-col items-center justify-center rounded-xl px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer sm:flex-row sm:gap-1.5 sm:text-xs ${
+                          active
+                            ? 'bg-[var(--app-accent)] text-[var(--app-accent-fg)] shadow-xs'
+                            : 'text-[var(--app-muted)] hover:bg-black/5 dark:hover:bg-white/10'
+                        }`}
+                      >
+                        <span className="truncate">{src.label}</span>
+                        <span className="text-[10px] opacity-85 tabular-nums">
+                          ({src.count.toLocaleString('en-IN')})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
                 {/* Search */}
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--app-muted)]" />
@@ -941,7 +1121,13 @@ export const GreetingCardStudio: React.FC = () => {
                       setSearchQuery(e.target.value);
                       setVisibleCount(TEMPLATE_PAGE_SIZE);
                     }}
-                    placeholder="रामनवमी, नया साल, दीपावली, शायरी, सुप्रभात या #120 खोजें..."
+                    placeholder={
+                      templateSource === 'shayari'
+                        ? 'मोहब्बत, ज़िंदगी, दोस्ती, कवि का नाम या #120 खोजें...'
+                        : templateSource === 'jokes'
+                          ? 'स्कूल, दोस्ती, पति-पत्नी, डॉक्टर, पप्पू या #120 खोजें...'
+                          : 'रामनवमी, नया साल, दीपावली, शायरी, सुप्रभात या #120 खोजें...'
+                    }
                     className="min-h-[44px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] pl-10 pr-4 text-sm text-[var(--app-ink)] placeholder:text-[var(--app-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                   />
                 </div>
@@ -960,9 +1146,9 @@ export const GreetingCardStudio: React.FC = () => {
                         : 'border border-[var(--app-border)] text-[var(--app-muted)] hover:bg-black/5 dark:hover:bg-white/10'
                     }`}
                   >
-                    सभी ({TOTAL_GREETING_TEMPLATES})
+                    सभी ({activeTemplatePool.length.toLocaleString('en-IN')})
                   </button>
-                  {GREETING_CATEGORIES.map((cat) => (
+                  {activeCategoryChips.map((cat) => (
                     <button
                       key={cat.id}
                       type="button"
@@ -976,7 +1162,7 @@ export const GreetingCardStudio: React.FC = () => {
                           : 'border border-[var(--app-border)] text-[var(--app-muted)] hover:bg-black/5 dark:hover:bg-white/10'
                       }`}
                     >
-                      {cat.labelHi} (500)
+                      {cat.label}
                     </button>
                   ))}
                 </div>
@@ -1085,13 +1271,43 @@ export const GreetingCardStudio: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Built-in Festive Backdrops */}
-                <div>
-                  <p className="mb-2 text-xs font-bold text-[var(--app-ink)]">
-                    तैयार त्योहार व शायरी बैकग्राउंड ({CARD_BACKGROUNDS.length})
-                  </p>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    {CARD_BACKGROUNDS.map((bg) => {
+                {/* Built-in Festive, Shayari & Comedy Backdrops */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[var(--app-ink)]">
+                      तैयार बैकग्राउंड लाइब्रेरी ({CARD_BACKGROUNDS.length})
+                    </p>
+                    <div className="inline-flex gap-1">
+                      {(
+                        [
+                          {id: 'all', label: `सभी (${CARD_BACKGROUNDS.length})`},
+                          {
+                            id: 'image',
+                            label: `आर्ट/फ़ोटो (${CARD_BACKGROUNDS.filter((b) => b.type === 'image').length})`,
+                          },
+                          {
+                            id: 'gradient',
+                            label: `ग्रेडिएंट (${CARD_BACKGROUNDS.filter((b) => b.type === 'gradient').length})`,
+                          },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setBgFilter(f.id)}
+                          className={`min-h-[28px] rounded-lg px-2 text-[10px] font-semibold cursor-pointer ${
+                            bgFilter === f.id
+                              ? 'bg-[var(--app-accent)] text-[var(--app-accent-fg)]'
+                              : 'border border-[var(--app-border)] text-[var(--app-muted)]'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid max-h-[340px] grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
+                    {filteredBackgrounds.map((bg) => {
                       const active = !customPhotoUrl && bgId === bg.id;
                       return (
                         <button
@@ -1112,6 +1328,7 @@ export const GreetingCardStudio: React.FC = () => {
                             <img
                               src={bg.imageUrl}
                               alt={bg.labelHi}
+                              loading="lazy"
                               className="h-14 w-full object-cover transition-transform group-hover:scale-105"
                             />
                           ) : (

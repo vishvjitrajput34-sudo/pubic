@@ -36,6 +36,7 @@ const BookmarksView = lazy(() =>
 const BhaktiView = lazy(() =>
   import('./components/BhaktiView').then((m) => ({default: m.BhaktiView}))
 );
+import type {GreetingCardDraft} from './components/GreetingCardStudio';
 const GreetingCardStudio = lazy(() =>
   import('./components/GreetingCardStudio').then((m) => ({default: m.GreetingCardStudio}))
 );
@@ -111,6 +112,7 @@ export default function App() {
   );
   const [editingStory, setEditingStory] = useState<Story | null>(null);
   const [createMode, setCreateMode] = useState<'card' | 'story'>('card');
+  const [cardDraft, setCardDraft] = useState<GreetingCardDraft | null>(null);
   const [showDeveloperModal, setShowDeveloperModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -435,7 +437,30 @@ export default function App() {
           <JanamKundliView onOpenBhakti={() => setActiveTab('bhakti')} />
         )}
 
-        {activeTab === 'shayari' && <JokesShayariView />}
+        {activeTab === 'shayari' && (
+          <JokesShayariView
+            onCreateCard={(payload) => {
+              setCardDraft({
+                id: payload.id,
+                source: payload.source,
+                title:
+                  payload.source === 'jokes'
+                    ? `चुटकुला · ${payload.category}`
+                    : payload.category,
+                message: payload.text,
+                footerTag:
+                  payload.source === 'jokes'
+                    ? 'हँसी-मज़ाक · Lanternleaf'
+                    : payload.author
+                      ? `— ${payload.author}`
+                      : `हिंदी शायरी · ${payload.category}`,
+              });
+              setEditingStory(null);
+              setCreateMode('card');
+              setActiveTab('create');
+            }}
+          />
+        )}
 
         {activeTab === 'create' && (
           <div className="space-y-6">
@@ -457,7 +482,7 @@ export default function App() {
                   }`}
                 >
                   <ImageIcon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">शुभकामना कार्ड (5000)</span>
+                  <span className="truncate">कार्ड स्टूडियो (15K+)</span>
                 </button>
                 <button
                   type="button"
@@ -477,7 +502,7 @@ export default function App() {
             )}
 
             {createMode === 'card' && !editingStory ? (
-              <GreetingCardStudio />
+              <GreetingCardStudio initialDraft={cardDraft} />
             ) : (
               <StoryCreator
                 initialStory={editingStory}

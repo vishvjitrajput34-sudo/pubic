@@ -1,4 +1,5 @@
 import {EXTRA_JOKES} from './jokesExtra';
+import {JOKES_5000} from './jokes5000';
 
 export interface ShortTextItem {
   id: string;
@@ -90,4 +91,5 @@ export const INITIAL_JOKES: ShortTextItem[] = [
   {id: 'j59', category: 'ऑफ़िस व काम', text: 'शुक्रवार शाम की मुस्कान और सोमवार सुबह का चेहरा—इतिहास के दो सबसे बड़े बदलाव हैं!'},
   {id: 'j60', category: 'ऑफ़िस व काम', text: 'मैनेजर: “हम एक परिवार की तरह हैं।”\nकर्मचारी: “बहुत बढ़िया सर, तो इस रविवार परिवार की ओर से पिकनिक और बोनस मिल सकता है?”'},
   ...EXTRA_JOKES,
+  ...JOKES_5000,
 ];

@@ -1,5 +1,6 @@
 import type {ShortTextItem} from './jokesData';
 import {EXTRA_SHAYARI} from './shayariExtra';
+import {SHAYARI_5000} from './shayari5000';
 
 export const SHAYARI_CATEGORIES = [
   'All',
@@ -86,4 +87,5 @@ export const INITIAL_SHAYARI: ShortTextItem[] = [
   {id: 's59', category: 'खामोशी व रात', text: 'किताब बंद की और दीपक बुझाया धीरे से,\nबस एक मीठी उम्मीद पलकों पर सजी रह गई।', author: 'ज्योति नायर'},
   {id: 's60', category: 'खामोशी व रात', text: 'शुभरात्रि हर उस दिल को जो दिन भर मुस्कुराया,\nसपनों की दुनिया में फिर से सुकून की सुबह आए।', author: 'अनिल द्विवेदी'},
   ...EXTRA_SHAYARI,
+  ...SHAYARI_5000,
 ];
