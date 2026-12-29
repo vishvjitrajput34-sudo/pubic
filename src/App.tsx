@@ -431,7 +431,31 @@ export default function App() {
             </div>
           }
         >
-        {activeTab === 'bhakti' && <BhaktiView />}
+        {activeTab === 'bhakti' && (
+          <BhaktiView
+            onCreateGitaCard={(payload) => {
+              const gitaBgs = [
+                'img-gita-sunrise',
+                'img-gita-lotus',
+                'img-chariot-sun',
+                'img-peacock-royal',
+                'img-temple-diya',
+                'img-misty-peaks',
+              ];
+              setCardDraft({
+                id: payload.id,
+                source: 'gita',
+                title: `श्रीमद्भगवद्गीता · ${payload.chapter}.${payload.verse}`,
+                message: `${payload.sanskrit}\n\n${payload.bhavarth}`,
+                footerTag: `अध्याय ${payload.chapter}: ${payload.chapterTitle}`,
+                bgId: gitaBgs[(Math.max(1, payload.chapter) - 1) % gitaBgs.length],
+              });
+              setEditingStory(null);
+              setCreateMode('card');
+              setActiveTab('create');
+            }}
+          />
+        )}
 
         {activeTab === 'kundli' && (
           <JanamKundliView onOpenBhakti={() => setActiveTab('bhakti')} />

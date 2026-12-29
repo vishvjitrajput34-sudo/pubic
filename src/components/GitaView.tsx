@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Heart,
+  ImagePlus,
   Search,
   Share2,
   Shuffle,
@@ -19,7 +20,20 @@ const GITA_HERO_ART = '/src/assets/images/gita_sunrise_hero_1798324890245.jpg';
 const GITA_COVER_ART = '/src/assets/images/gita_manuscript_lotus_1798324891886.jpg';
 const PAGE_SIZE = 12;
 
-export const GitaView: React.FC = () => {
+export interface CreateCardFromGitaPayload {
+  id: string;
+  chapter: number;
+  verse: number;
+  chapterTitle: string;
+  sanskrit: string;
+  bhavarth: string;
+}
+
+interface GitaViewProps {
+  onCreateCard?: (payload: CreateCardFromGitaPayload) => void;
+}
+
+export const GitaView: React.FC<GitaViewProps> = ({onCreateCard}) => {
   const [selectedChapter, setSelectedChapter] = useState<'all' | 'saved' | number>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -267,6 +281,25 @@ export const GitaView: React.FC = () => {
                   <Share2 className="h-4 w-4" />
                   <span>शेयर</span>
                 </button>
+                {onCreateCard && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCreateCard({
+                        id: `gita-spot-${spotlightShloka.id}-${Date.now()}`,
+                        chapter: spotlightShloka.chapter,
+                        verse: spotlightShloka.verse,
+                        chapterTitle: chapterMap.get(spotlightShloka.chapter)?.titleHi ?? '',
+                        sanskrit: spotlightShloka.sanskrit,
+                        bhavarth: spotlightShloka.bhavarth,
+                      })
+                    }
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E2B459]/70 bg-white/10 px-4 text-xs font-semibold text-[#FFE8A3] hover:bg-white/20 cursor-pointer"
+                  >
+                    <ImagePlus className="h-4 w-4" />
+                    <span>कार्ड बनाएँ</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -451,41 +484,63 @@ export const GitaView: React.FC = () => {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1 border-t border-[#ECE8DF] pt-2.5 dark:border-[#24322E]">
-                      <button
-                        type="button"
-                        onClick={() => handleReadAloud(item)}
-                        className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#5E6C68] hover:bg-black/5 dark:text-[#8E9E99] dark:hover:bg-white/10 cursor-pointer"
-                        aria-label="Listen to shloka"
-                      >
-                        <Volume2 className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy(item)}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[#5E6C68] hover:bg-black/5 dark:text-[#8E9E99] dark:hover:bg-white/10 cursor-pointer"
-                        aria-label="Copy shloka"
-                      >
-                        {isCopied ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-[#1A4A43] dark:text-[#E2B459]" />
-                            <span className="text-[#1A4A43] dark:text-[#E2B459]">कॉपी हुआ</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            <span>कॉपी</span>
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleShare(item)}
-                        className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#5E6C68] hover:bg-black/5 dark:text-[#8E9E99] dark:hover:bg-white/10 cursor-pointer"
-                        aria-label="Share shloka"
-                      >
-                        <Share2 className="h-4 w-4" />
-                      </button>
+                    <div className="flex items-center justify-between gap-2 border-t border-[#ECE8DF] pt-2.5 dark:border-[#24322E]">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleReadAloud(item)}
+                          className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#5E6C68] hover:bg-black/5 dark:text-[#8E9E99] dark:hover:bg-white/10 cursor-pointer"
+                          aria-label="Listen to shloka"
+                        >
+                          <Volume2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopy(item)}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[#5E6C68] hover:bg-black/5 dark:text-[#8E9E99] dark:hover:bg-white/10 cursor-pointer"
+                          aria-label="Copy shloka"
+                        >
+                          {isCopied ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-[#1A4A43] dark:text-[#E2B459]" />
+                              <span className="text-[#1A4A43] dark:text-[#E2B459]">कॉपी हुआ</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>कॉपी</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleShare(item)}
+                          className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#5E6C68] hover:bg-black/5 dark:text-[#8E9E99] dark:hover:bg-white/10 cursor-pointer"
+                          aria-label="Share shloka"
+                        >
+                          <Share2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                      {onCreateCard && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onCreateCard({
+                              id: `gita-item-${item.id}-${Date.now()}`,
+                              chapter: item.chapter,
+                              verse: item.verse,
+                              chapterTitle: chTitle,
+                              sanskrit: item.sanskrit,
+                              bhavarth: item.bhavarth,
+                            })
+                          }
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1A4A43]/10 px-2.5 text-xs font-semibold text-[#1A4A43] hover:bg-[#1A4A43]/20 dark:bg-[#E2B459]/15 dark:text-[#E2B459] cursor-pointer"
+                          aria-label="Create card from shloka"
+                        >
+                          <ImagePlus className="h-3.5 w-3.5" />
+                          <span>कार्ड बनाएँ</span>
+                        </button>
+                      )}
                     </div>
                   </article>
                 );

@@ -25,7 +25,7 @@ import {
 import {ADSENSE_SLOTS} from '../lib/adsense';
 import {AdUnit} from './AdUnit';
 import {DurgaSaptashatiView} from './DurgaSaptashatiView';
-import {GitaView} from './GitaView';
+import {GitaView, type CreateCardFromGitaPayload} from './GitaView';
 import {GranthLibraryView} from './GranthLibraryView';
 
 type BhaktiSubTab = 'gita' | 'granth' | 'saptashati' | 'chalisa' | 'stotra' | 'mantra';
@@ -58,7 +58,11 @@ const SHORT_DEITY_LABELS: Record<string, string> = {
   'chalisa-shani': 'शनि',
 };
 
-export const BhaktiView: React.FC = () => {
+interface BhaktiViewProps {
+  onCreateGitaCard?: (payload: CreateCardFromGitaPayload) => void;
+}
+
+export const BhaktiView: React.FC<BhaktiViewProps> = ({onCreateGitaCard}) => {
   const [subTab, setSubTab] = useState<BhaktiSubTab>('chalisa');
   const [selectedChalisaId, setSelectedChalisaId] = useState<string>(CHALISA_LIST[0].id);
   const [fontScale, setFontScale] = useState<ReaderScale>('md');
@@ -234,7 +238,7 @@ export const BhaktiView: React.FC = () => {
       </div>
 
       {/* Section 1: Bhagavad Gita (200 Shlokas) */}
-      {subTab === 'gita' && <GitaView />}
+      {subTab === 'gita' && <GitaView onCreateCard={onCreateGitaCard} />}
 
       {/* Section 1b: Ramayana (7), Bhagavata Mahapuran (12), Devi Bhagavata (12) & 4 Vedas */}
       {subTab === 'granth' && <GranthLibraryView />}

@@ -27,11 +27,12 @@ import {
   PHOTO_FILTERS,
   TOTAL_GREETING_TEMPLATES,
 } from '../data/greetingTemplates';
+import {GITA_CHAPTERS, GITA_SHLOKAS} from '../data/gitaData';
 import {INITIAL_JOKES, JOKE_CATEGORIES} from '../data/jokesData';
 import {INITIAL_SHAYARI, SHAYARI_CATEGORIES} from '../data/shayariData';
 import {compressImageFile} from '../lib/storage';
 
-export type CardTemplateSource = 'greeting' | 'shayari' | 'jokes';
+export type CardTemplateSource = 'greeting' | 'shayari' | 'jokes' | 'gita';
 
 export interface GreetingCardDraft {
   id: string;
@@ -42,7 +43,21 @@ export interface GreetingCardDraft {
   bgId?: string;
 }
 
+const GITA_BG_CYCLE = [
+  'img-gita-sunrise',
+  'img-gita-lotus',
+  'img-chariot-sun',
+  'img-peacock-royal',
+  'img-temple-diya',
+  'img-misty-peaks',
+];
+
 const getSuggestedBgId = (source: CardTemplateSource, category: string): string => {
+  if (source === 'gita') {
+    const chMatch = category.match(/\d+/);
+    const num = chMatch ? Number(chMatch[0]) : 1;
+    return GITA_BG_CYCLE[(Math.max(1, num) - 1) % GITA_BG_CYCLE.length];
+  }
   if (source === 'shayari') {
     const map: Record<string, string> = {
       'मोहब्बत': 'img-moon-rose',
@@ -668,11 +683,31 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
     []
   );
 
+  const gitaAsTemplates = useMemo<GreetingTemplate[]>(() => {
+    const chMap = new Map(GITA_CHAPTERS.map((c) => [c.chapter, c.titleHi]));
+    return GITA_SHLOKAS.map((item, idx) => {
+      const bgId = GITA_BG_CYCLE[(item.chapter - 1) % GITA_BG_CYCLE.length];
+      const bgMeta = CARD_BACKGROUNDS.find((b) => b.id === bgId);
+      const chTitle = chMap.get(item.chapter) ?? '';
+      return {
+        id: `card-bg-${item.id}`,
+        index: idx + 1,
+        category: 'morning' as GreetingCategoryId,
+        titleHi: `श्रीमद्भगवद्गीता · ${item.chapter}.${item.verse}`,
+        messageHi: `${item.sanskrit}\n\n${item.bhavarth}`,
+        footerTag: `अध्याय ${item.chapter}: ${chTitle}`,
+        bgId,
+        textColor: bgMeta?.defaultTextColor ?? '#FFF6D8',
+      };
+    });
+  }, []);
+
   const activeTemplatePool = useMemo(() => {
     if (templateSource === 'shayari') return shayariAsTemplates;
     if (templateSource === 'jokes') return jokesAsTemplates;
+    if (templateSource === 'gita') return gitaAsTemplates;
     return GREETING_TEMPLATES;
-  }, [templateSource, shayariAsTemplates, jokesAsTemplates]);
+  }, [templateSource, shayariAsTemplates, jokesAsTemplates, gitaAsTemplates]);
 
   const activeCategoryChips = useMemo(() => {
     if (templateSource === 'shayari') {
@@ -680,6 +715,12 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
     }
     if (templateSource === 'jokes') {
       return JOKE_CATEGORIES.slice(1).map((label) => ({id: label, label}));
+    }
+    if (templateSource === 'gita') {
+      return GITA_CHAPTERS.map((c) => ({
+        id: `ch-${c.chapter}`,
+        label: `अध्याय ${c.chapter}`,
+      }));
     }
     return GREETING_CATEGORIES.map((c) => ({id: c.id, label: c.labelHi}));
   }, [templateSource]);
@@ -692,8 +733,11 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
           if (t.category !== categoryFilter) return false;
         } else if (templateSource === 'shayari') {
           if (t.titleHi !== categoryFilter) return false;
-        } else {
+        } else if (templateSource === 'jokes') {
           if (t.titleHi !== `चुटकुला · ${categoryFilter}`) return false;
+        } else {
+          const chNum = categoryFilter.replace('ch-', '');
+          if (!t.footerTag.startsWith(`अध्याय ${chNum}:`)) return false;
         }
       }
       if (!q) return true;
@@ -737,7 +781,10 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
   };
 
   const totalAllItems =
-    TOTAL_GREETING_TEMPLATES + INITIAL_SHAYARI.length + INITIAL_JOKES.length;
+    TOTAL_GREETING_TEMPLATES +
+    INITIAL_SHAYARI.length +
+    INITIAL_JOKES.length +
+    GITA_SHLOKAS.length;
 
   const handleUploadFile = (
     file: File | undefined,
@@ -908,7 +955,7 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
             शुभकामना संदेश व फ़ोटो कार्ड स्टूडियो
           </h2>
           <p className="mt-1 text-sm text-[var(--app-muted)]">
-            {totalAllItems.toLocaleString('en-IN')} तैयार हिंदी शुभकामना, शायरी व चुटकुले · {CARD_BACKGROUNDS.length} बैकग्राउंड · अपनी फ़ोटो लगाएँ और तुरंत शेयर करें।
+            {totalAllItems.toLocaleString('en-IN')} तैयार हिंदी शुभकामना, शायरी, चुटकुले व गीता श्लोक · {CARD_BACKGROUNDS.length} बैकग्राउंड।
           </p>
         </div>
         <button
@@ -1073,16 +1120,17 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
           </div>
 
           <div className="p-4 sm:p-6">
-            {/* === TAB 1: 15,400+ TEMPLATES (GREETINGS + SHAYARI + JOKES) === */}
+            {/* === TAB 1: 15,600+ TEMPLATES (GREETINGS + SHAYARI + JOKES + GITA) === */}
             {studioTab === 'templates' && (
               <div className="space-y-4">
-                {/* 3-Way Source Switcher */}
-                <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-bg)]/80 p-1">
+                {/* 4-Way Source Switcher */}
+                <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-bg)]/80 p-1 sm:grid-cols-4">
                   {(
                     [
                       {id: 'greeting', label: 'शुभकामनाएँ', count: TOTAL_GREETING_TEMPLATES},
                       {id: 'shayari', label: 'शायरी', count: INITIAL_SHAYARI.length},
                       {id: 'jokes', label: 'चुटकुले', count: INITIAL_JOKES.length},
+                      {id: 'gita', label: 'गीता श्लोक', count: GITA_SHLOKAS.length},
                     ] as const
                   ).map((src) => {
                     const active = templateSource === src.id;
@@ -1096,7 +1144,7 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
                           setSearchQuery('');
                           setVisibleCount(TEMPLATE_PAGE_SIZE);
                         }}
-                        className={`flex min-h-[40px] flex-col items-center justify-center rounded-xl px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer sm:flex-row sm:gap-1.5 sm:text-xs ${
+                        className={`flex min-h-[40px] flex-col items-center justify-center rounded-xl px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer sm:text-xs ${
                           active
                             ? 'bg-[var(--app-accent)] text-[var(--app-accent-fg)] shadow-xs'
                             : 'text-[var(--app-muted)] hover:bg-black/5 dark:hover:bg-white/10'
@@ -1122,11 +1170,13 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
                       setVisibleCount(TEMPLATE_PAGE_SIZE);
                     }}
                     placeholder={
-                      templateSource === 'shayari'
-                        ? 'मोहब्बत, ज़िंदगी, दोस्ती, कवि का नाम या #120 खोजें...'
-                        : templateSource === 'jokes'
-                          ? 'स्कूल, दोस्ती, पति-पत्नी, डॉक्टर, पप्पू या #120 खोजें...'
-                          : 'रामनवमी, नया साल, दीपावली, शायरी, सुप्रभात या #120 खोजें...'
+                      templateSource === 'gita'
+                        ? '2.47, कर्म, आत्मा, अध्याय या गीता श्लोक खोजें...'
+                        : templateSource === 'shayari'
+                          ? 'मोहब्बत, ज़िंदगी, दोस्ती, कवि का नाम या #120 खोजें...'
+                          : templateSource === 'jokes'
+                            ? 'स्कूल, दोस्ती, पति-पत्नी, डॉक्टर, पप्पू या #120 खोजें...'
+                            : 'रामनवमी, नया साल, दीपावली, शायरी, सुप्रभात या #120 खोजें...'
                     }
                     className="min-h-[44px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] pl-10 pr-4 text-sm text-[var(--app-ink)] placeholder:text-[var(--app-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                   />
