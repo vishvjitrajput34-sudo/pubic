@@ -251,7 +251,7 @@ export class HastRekhaApiError extends Error {
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function analyzePalmWithGemini(input: AnalyzePalmInput) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = process.env.GEMINI_API_KEY?.trim().replace(/^['"]|['"]$/g, '').trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new HastRekhaApiError(
       'GEMINI_API_KEY सेट नहीं है। कृपया Settings > Secrets में अपनी Gemini API key जोड़ें।',
@@ -329,16 +329,38 @@ export async function analyzePalmWithGemini(input: AnalyzePalmInput) {
       return parsed;
     } catch (err: unknown) {
       lastError = err;
-      const errObj = err as {status?: number; message?: string};
-      const status = typeof errObj?.status === 'number' ? errObj.status : 0;
+      const errObj = err as {
+        status?: number;
+        statusCode?: number;
+        name?: string;
+        message?: string;
+      };
+      const status =
+        typeof errObj?.status === 'number'
+          ? errObj.status
+          : typeof errObj?.statusCode === 'number'
+            ? errObj.statusCode
+            : 0;
+      const errName = String(errObj?.name ?? '');
       const message = String(errObj?.message ?? err ?? '');
 
       if (err instanceof HastRekhaApiError) {
         throw err;
       }
+      if (
+        status === 401 ||
+        errName === 'AuthenticationError' ||
+        message.includes('UNAUTHENTICATED') ||
+        message.includes('API_KEY_INVALID')
+      ) {
+        throw new HastRekhaApiError(
+          'GEMINI_API_KEY अमान्य या हटाई जा चुकी है (401)। कृपया Settings > Secrets (या Vercel Environment Variables) में अपनी नई सक्रिय Gemini API key अपडेट करें।',
+          401
+        );
+      }
       if (status === 403 || message.includes('PERMISSION_DENIED')) {
         throw new HastRekhaApiError(
-          'API key अमान्य है या अनुमति नहीं है। कृपया Settings > Secrets में GEMINI_API_KEY जाँचें।',
+          'API key को अनुमति नहीं है (403)। कृपया Settings > Secrets (या Vercel Environment Variables) में सही GEMINI_API_KEY जाँचें।',
           403
         );
       }
