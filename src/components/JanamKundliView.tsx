@@ -21,6 +21,7 @@ import {
   printPreviewIframe,
 } from '../lib/pdfExport';
 import {AdUnit} from './AdUnit';
+import {DailyRashifalWidget} from './DailyRashifalPanel';
 import {KundliChartSvg} from './KundliChartSvg';
 
 const HastRekhaAiView = lazy(() =>
@@ -140,6 +141,26 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
       return next;
     });
   }, []);
+
+  const handleQuickSaveDob = useCallback(
+    (dobVal: string) => {
+      if (!dobVal) return;
+      const entry: KundliInput = {
+        id: `kundli-${Date.now()}`,
+        name: name.trim() || 'जातक',
+        dob: dobVal,
+        birthTime: birthTime || '06:00',
+        birthPlace: birthPlace.trim() || 'खगड़िया (Khagaria)',
+      };
+      setDob(dobVal);
+      setSavedProfiles((prev) => {
+        const next = [entry, ...prev].slice(0, 12);
+        saveSavedKundlis(next);
+        return next;
+      });
+    },
+    [birthPlace, birthTime, name]
+  );
 
   const shareSummary = useMemo(() => {
     if (!report) return '';
@@ -261,6 +282,14 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
         </Suspense>
       ) : (
         <>
+          {/* Personalized Daily Rashifal based on saved DOB */}
+          <DailyRashifalWidget
+            savedProfiles={savedProfiles}
+            activeReportName={report?.name}
+            activeMoonRashiIndex={report?.moonRashi.index}
+            onQuickSaveDob={handleQuickSaveDob}
+          />
+
           {/* Header + Form Section */}
           <section className="overflow-hidden rounded-3xl border border-[#DFD6C3] bg-[#FFFDF8] shadow-sm dark:border-[#24322E] dark:bg-[#17201E]">
         <div className="border-b border-[#EAE2D2] bg-[#FAF5E9] px-6 py-6 sm:px-8 dark:border-[#26322D] dark:bg-[#1C2521]">

@@ -421,6 +421,7 @@ export default function App() {
               setActiveTab('create');
             }}
             onDeleteStory={handleDeleteCustomStory}
+            onOpenKundli={() => setActiveTab('kundli')}
           />
         )}
 

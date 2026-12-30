@@ -13,6 +13,7 @@ import type {HomeSectionId} from '../lib/appPreferences';
 import type {ReadingProgress, Story, StoryCategory} from '../types';
 import {ADSENSE_SLOTS} from '../lib/adsense';
 import {AdUnit} from './AdUnit';
+import {LibraryRashifalTrigger, RashifalModal} from './DailyRashifalPanel';
 import {IllustratedScene} from './IllustratedScene';
 import {PanchangWatchCorner} from './PanchangWatchCorner';
 import {PWAInstallButton} from './PWAInstallButton';
@@ -29,6 +30,7 @@ interface LibraryViewProps {
   onCreateNew: () => void;
   onEditStory: (story: Story) => void;
   onDeleteStory: (storyId: string) => void;
+  onOpenKundli?: () => void;
 }
 
 type CategoryFilter =
@@ -70,12 +72,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onCreateNew,
   onEditStory,
   onDeleteStory,
+  onOpenKundli,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('All');
   const [selectedLanguage, setSelectedLanguage] = useState<'all' | 'en' | 'hi'>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [showRashifalModal, setShowRashifalModal] = useState(false);
+  const [rashifalRefreshKey, setRashifalRefreshKey] = useState(0);
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
     const t = new Date();
     return new Date(t.getFullYear(), t.getMonth(), t.getDate());
@@ -188,25 +193,40 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const renderSection = (sectionId: HomeSectionId) => {
     if (sectionId === 'panchang') {
       return (
-        <section
-          key="panchang"
-          aria-label="Panchang, watch, calendar and daily suvichar"
-          className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12"
-        >
-          <div className="lg:col-span-5">
-            <PanchangWatchCorner
-              selectedDate={selectedDate}
-              onSelectDate={setSelectedDate}
-            />
-          </div>
-          <div className="flex flex-col lg:col-span-7">
-            <SuvicharBoard
-              selectedDate={selectedDate}
-              onShiftDay={handleShiftDate}
-              onResetToday={handleResetToday}
-            />
-          </div>
-        </section>
+        <div key="panchang" className="space-y-4">
+          <section
+            aria-label="Panchang, watch, calendar and daily suvichar"
+            className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12"
+          >
+            <div className="lg:col-span-5">
+              <PanchangWatchCorner
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+              />
+            </div>
+            <div className="flex flex-col lg:col-span-7">
+              <SuvicharBoard
+                selectedDate={selectedDate}
+                onShiftDay={handleShiftDate}
+                onResetToday={handleResetToday}
+              />
+            </div>
+          </section>
+          <LibraryRashifalTrigger
+            selectedDate={selectedDate}
+            refreshKey={rashifalRefreshKey}
+            onOpenModal={() => setShowRashifalModal(true)}
+          />
+          <RashifalModal
+            open={showRashifalModal}
+            initialDate={selectedDate}
+            onClose={() => {
+              setShowRashifalModal(false);
+              setRashifalRefreshKey((k) => k + 1);
+            }}
+            onOpenKundli={onOpenKundli}
+          />
+        </div>
       );
     }
 

@@ -49,7 +49,9 @@ export const downscaleImageForPdf = (
 
     const timeoutId = window.setTimeout(() => finish(resolved), 2500);
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (!/^data:/i.test(resolved)) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => {
       window.clearTimeout(timeoutId);
       try {
@@ -194,14 +196,12 @@ export const exportHtmlAsPdf = (html: string): void => {
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
   iframe.style.position = 'fixed';
-  iframe.style.left = '-9999px';
+  iframe.style.left = '-10000px';
   iframe.style.top = '0';
   iframe.style.width = '794px';
   iframe.style.height = '1123px';
   iframe.style.border = '0';
-  iframe.style.opacity = '0';
   iframe.style.pointerEvents = 'none';
-  iframe.style.visibility = 'hidden';
 
   document.body.appendChild(iframe);
   activePrintIframe = iframe;
@@ -217,23 +217,24 @@ export const exportHtmlAsPdf = (html: string): void => {
   doc.write(html);
   doc.close();
 
-  const scheduleCleanup = () => {
-    if (activeCleanupTimer !== null) {
-      window.clearTimeout(activeCleanupTimer);
-    }
-    activeCleanupTimer = window.setTimeout(() => {
-      if (activePrintIframe === iframe) {
-        cleanupActiveIframe();
-      }
-    }, 60000);
+  const startPrint = () => {
+    if (activePrintIframe !== iframe) return;
+    printIframeWindow(win, () => {
+      window.setTimeout(() => {
+        if (activePrintIframe === iframe) {
+          cleanupActiveIframe();
+        }
+      }, 500);
+    });
   };
 
-  printIframeWindow(win, () => {
-    window.setTimeout(() => {
-      if (activePrintIframe === iframe) {
-        cleanupActiveIframe();
-      }
-    }, 500);
-  });
-  scheduleCleanup();
+  window.setTimeout(startPrint, 60);
+  if (activeCleanupTimer !== null) {
+    window.clearTimeout(activeCleanupTimer);
+  }
+  activeCleanupTimer = window.setTimeout(() => {
+    if (activePrintIframe === iframe) {
+      cleanupActiveIframe();
+    }
+  }, 60000);
 };
