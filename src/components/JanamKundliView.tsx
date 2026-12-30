@@ -1,4 +1,4 @@
-import React, {lazy, Suspense, useCallback, useMemo, useState} from 'react';
+import React, {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Check,
   Copy,
@@ -15,6 +15,11 @@ import {BIRTH_CITIES} from '../data/kundliData';
 import {ADSENSE_SLOTS} from '../lib/adsense';
 import {generateKundliReport, type KundliInput, type KundliReport} from '../lib/kundli';
 import {buildKundliPatrikaHtml, exportKundliPdf} from '../lib/kundliPdf';
+import {
+  getOptimizedPdfAssets,
+  type OptimizedPdfAssets,
+  printPreviewIframe,
+} from '../lib/pdfExport';
 import {AdUnit} from './AdUnit';
 import {KundliChartSvg} from './KundliChartSvg';
 
@@ -71,6 +76,20 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
   const [copied, setCopied] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfAssets, setPdfAssets] = useState<OptimizedPdfAssets | null>(null);
+  const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  useEffect(() => {
+    if (!showPdfPreview || pdfAssets) return;
+    let cancelled = false;
+    void getOptimizedPdfAssets().then((assets) => {
+      if (!cancelled) setPdfAssets(assets);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [showPdfPreview, pdfAssets]);
 
   const handleGenerate = useCallback(
     (e: React.FormEvent) => {
@@ -137,17 +156,33 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
     ].join('\n');
   }, [report]);
 
-  const handleExportPdf = useCallback(() => {
-    if (!report) return;
-    exportKundliPdf(report, (msg) => {
-      setPdfNotice(msg);
+  const handleExportPdf = useCallback(async () => {
+    if (!report || isExportingPdf) return;
+    if (showPdfPreview && printPreviewIframe(previewIframeRef.current)) {
+      setPdfNotice('प्रिंट विंडो में “Save as PDF” चुनकर संपूर्ण 17-पृष्ठ जन्म पत्रिका सेव करें।');
       window.setTimeout(() => setPdfNotice(null), 5000);
-    });
-  }, [report]);
+      return;
+    }
+    setIsExportingPdf(true);
+    try {
+      await exportKundliPdf(report, (msg) => {
+        setPdfNotice(msg);
+        window.setTimeout(() => setPdfNotice(null), 5000);
+      });
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }, [isExportingPdf, report, showPdfPreview]);
 
   const pdfPreviewHtml = useMemo(
-    () => (report && showPdfPreview ? buildKundliPatrikaHtml(report) : ''),
-    [report, showPdfPreview]
+    () =>
+      report && showPdfPreview && pdfAssets
+        ? buildKundliPatrikaHtml(report, {
+            ganeshSrc: pdfAssets.ganeshSrc,
+            devPhotoSrc: pdfAssets.devPhotoSrc,
+          })
+        : '',
+    [pdfAssets, report, showPdfPreview]
   );
 
   const handleCopy = useCallback(async () => {
@@ -406,11 +441,16 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
               </button>
               <button
                 type="button"
-                onClick={handleExportPdf}
-                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#F5820D] px-4 text-xs font-semibold text-white cursor-pointer hover:bg-[#DC7208]"
+                disabled={isExportingPdf}
+                onClick={() => void handleExportPdf()}
+                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#F5820D] px-4 text-xs font-semibold text-white cursor-pointer hover:bg-[#DC7208] disabled:opacity-70"
               >
-                <FileDown className="h-3.5 w-3.5" />
-                <span>संपूर्ण 17-पृष्ठ PDF</span>
+                {isExportingPdf ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FileDown className="h-3.5 w-3.5" />
+                )}
+                <span>{isExportingPdf ? 'तैयार हो रहा है...' : 'संपूर्ण 17-पृष्ठ PDF'}</span>
               </button>
             </div>
           </header>
@@ -1285,7 +1325,7 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
       {/* Royal Vedic Patrika PDF Preview Modal */}
       {showPdfPreview && report && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-sm sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-6"
           onClick={() => setShowPdfPreview(false)}
           role="dialog"
           aria-modal="true"
@@ -1305,11 +1345,16 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleExportPdf}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#C95B14] cursor-pointer"
+                  disabled={isExportingPdf || !pdfPreviewHtml}
+                  onClick={() => void handleExportPdf()}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#C95B14] cursor-pointer disabled:opacity-65"
                 >
-                  <FileDown className="h-4 w-4" />
-                  <span>PDF सेव करें</span>
+                  {isExportingPdf ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileDown className="h-4 w-4" />
+                  )}
+                  <span>{isExportingPdf ? 'तैयार...' : 'PDF सेव करें'}</span>
                 </button>
                 <button
                   type="button"
@@ -1321,11 +1366,19 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
                 </button>
               </div>
             </div>
-            <iframe
-              title="Kundli Patrika PDF Preview"
-              srcDoc={pdfPreviewHtml}
-              className="h-full w-full flex-1 bg-[#FFFBF0]"
-            />
+            {pdfPreviewHtml ? (
+              <iframe
+                ref={previewIframeRef}
+                title="Kundli Patrika PDF Preview"
+                srcDoc={pdfPreviewHtml}
+                className="h-full w-full flex-1 bg-[#FFFBF0]"
+              />
+            ) : (
+              <div className="flex flex-1 items-center justify-center gap-2 text-sm font-medium text-[#7C4710]">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <span>पत्रिका तैयार हो रही है...</span>
+              </div>
+            )}
           </div>
         </div>
       )}

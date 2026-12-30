@@ -29,6 +29,11 @@ import {
   X,
 } from 'lucide-react';
 import {buildHastRekhaPatrikaHtml, exportHastRekhaPdf} from '../lib/hastRekhaPdf';
+import {
+  getOptimizedPdfAssets,
+  type OptimizedPdfAssets,
+  printPreviewIframe,
+} from '../lib/pdfExport';
 import type {
   HastRekhaReport,
   LineReading,
@@ -265,7 +270,22 @@ export const HastRekhaAiView: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfAssets, setPdfAssets] = useState<OptimizedPdfAssets | null>(null);
+  const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
   const [history, setHistory] = useState<SavedHastRekhaEntry[]>(loadHistory);
+
+  useEffect(() => {
+    if (!showPdfPreview) return;
+    let cancelled = false;
+    setPdfAssets(null);
+    void getOptimizedPdfAssets(previewUrl).then((assets) => {
+      if (!cancelled) setPdfAssets(assets);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewUrl, showPdfPreview]);
 
   // Live camera & torch state
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -659,34 +679,46 @@ export const HastRekhaAiView: React.FC = () => {
   }, [handleCopy, reportOwner, shareText]);
 
   const pdfPreviewHtml = useMemo(() => {
-    if (!showPdfPreview || !report?.isPalmImage) return '';
+    if (!showPdfPreview || !report?.isPalmImage || !pdfAssets) return '';
     return buildHastRekhaPatrikaHtml({
       report,
       userName: reportOwner || undefined,
-      palmPhotoUrl: previewUrl,
+      palmPhotoUrl: pdfAssets.palmPhotoSrc ?? previewUrl,
+      ganeshSrc: pdfAssets.ganeshSrc,
+      devPhotoSrc: pdfAssets.devPhotoSrc,
     });
-  }, [previewUrl, report, reportOwner, showPdfPreview]);
+  }, [pdfAssets, previewUrl, report, reportOwner, showPdfPreview]);
 
-  const handleExportPdf = useCallback(() => {
-    if (!report?.isPalmImage) return;
-    exportHastRekhaPdf(
-      {
-        report,
-        userName: reportOwner || undefined,
-        palmPhotoUrl: previewUrl,
-      },
-      (msg) => {
-        setPdfNotice(msg);
-        if (pdfNoticeTimerRef.current) {
-          window.clearTimeout(pdfNoticeTimerRef.current);
-        }
-        pdfNoticeTimerRef.current = window.setTimeout(() => {
-          setPdfNotice(null);
-          pdfNoticeTimerRef.current = null;
-        }, 4500);
+  const handleExportPdf = useCallback(async () => {
+    if (!report?.isPalmImage || isExportingPdf) return;
+    const showNotice = (msg: string) => {
+      setPdfNotice(msg);
+      if (pdfNoticeTimerRef.current) {
+        window.clearTimeout(pdfNoticeTimerRef.current);
       }
-    );
-  }, [previewUrl, report, reportOwner]);
+      pdfNoticeTimerRef.current = window.setTimeout(() => {
+        setPdfNotice(null);
+        pdfNoticeTimerRef.current = null;
+      }, 4500);
+    };
+    if (showPdfPreview && printPreviewIframe(previewIframeRef.current)) {
+      showNotice('प्रिंट विंडो में “Save as PDF” चुनकर संपूर्ण 7-पृष्ठ हस्तरेखा पत्रिका सेव करें।');
+      return;
+    }
+    setIsExportingPdf(true);
+    try {
+      await exportHastRekhaPdf(
+        {
+          report,
+          userName: reportOwner || undefined,
+          palmPhotoUrl: previewUrl,
+        },
+        showNotice
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }, [isExportingPdf, previewUrl, report, reportOwner, showPdfPreview]);
 
   const handleOpenHistory = useCallback((entry: SavedHastRekhaEntry) => {
     setReport(entry.report);
@@ -990,11 +1022,16 @@ export const HastRekhaAiView: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={handleExportPdf}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C85A17] px-3.5 text-xs font-semibold text-white hover:bg-[#AE4D12] cursor-pointer"
+                      disabled={isExportingPdf}
+                      onClick={() => void handleExportPdf()}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C85A17] px-3.5 text-xs font-semibold text-white hover:bg-[#AE4D12] cursor-pointer disabled:opacity-70"
                     >
-                      <FileDown className="h-3.5 w-3.5" />
-                      <span>PDF सेव करें</span>
+                      {isExportingPdf ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <FileDown className="h-3.5 w-3.5" />
+                      )}
+                      <span>{isExportingPdf ? 'तैयार हो रहा है...' : 'PDF सेव करें'}</span>
                     </button>
                   </div>
                 </div>
@@ -1561,7 +1598,7 @@ export const HastRekhaAiView: React.FC = () => {
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-sm sm:p-6"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-6"
             onClick={() => setShowPdfPreview(false)}
             role="dialog"
             aria-modal="true"
@@ -1584,11 +1621,16 @@ export const HastRekhaAiView: React.FC = () => {
                 <div className="flex shrink-0 items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleExportPdf}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#C95B14] cursor-pointer"
+                    disabled={isExportingPdf || !pdfPreviewHtml}
+                    onClick={() => void handleExportPdf()}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#C95B14] cursor-pointer disabled:opacity-65"
                   >
-                    <FileDown className="h-4 w-4" />
-                    <span>PDF सेव करें</span>
+                    {isExportingPdf ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <FileDown className="h-4 w-4" />
+                    )}
+                    <span>{isExportingPdf ? 'तैयार...' : 'PDF सेव करें'}</span>
                   </button>
                   <button
                     type="button"
@@ -1600,11 +1642,19 @@ export const HastRekhaAiView: React.FC = () => {
                   </button>
                 </div>
               </div>
-              <iframe
-                title="Hast Rekha Patrika PDF Preview"
-                srcDoc={pdfPreviewHtml}
-                className="h-full w-full flex-1 bg-[#FFFBF0]"
-              />
+              {pdfPreviewHtml ? (
+                <iframe
+                  ref={previewIframeRef}
+                  title="Hast Rekha Patrika PDF Preview"
+                  srcDoc={pdfPreviewHtml}
+                  className="h-full w-full flex-1 bg-[#FFFBF0]"
+                />
+              ) : (
+                <div className="flex flex-1 items-center justify-center gap-2 text-sm font-medium text-[#7C4710]">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <span>पत्रिका तैयार हो रही है...</span>
+                </div>
+              )}
             </div>
           </div>,
           document.body

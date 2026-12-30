@@ -1,9 +1,15 @@
 import type {DivisionalChart, KundliReport, PlanetPosition} from './kundli';
+import {
+  DEVELOPER_PHOTO_PATH,
+  exportHtmlAsPdf,
+  GANESH_COVER_PATH,
+  getOptimizedPdfAssets,
+  resolveAssetSrc,
+  SHARED_GOOGLE_FONTS_URL,
+} from './pdfExport';
 
 const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEw8M2KGGGPhtKvLO2S';
 const INSTAGRAM_URL = 'https://www.instagram.com/singh_vishvjit?cnvx=ZGV5Mm9oeHJ3azBo';
-const GANESH_COVER_PATH = '/src/assets/images/shri_ganesh_cover_1798491906748.jpg';
-const DEVELOPER_PHOTO_PATH = '/assets/aistudio/WhatsApp_Image_2026-12-27_at_1.14.50_AM_f3d7fcaf.jpeg';
 
 const APP_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="48" height="48" fill="none">
   <rect width="512" height="512" rx="112" fill="#1A4A43"/>
@@ -44,13 +50,6 @@ const esc = (raw: string): string =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-
-const resolveAssetSrc = (assetPath: string): string => {
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return `${window.location.origin}${assetPath}`;
-  }
-  return assetPath;
-};
 
 const renderNorthDiamondSvg = (
   baseRashiIndex: number,
@@ -169,9 +168,17 @@ const KS_ALL_12 = [
   ['शंखचूड़', '#F2B088'], ['घातक', '#51B79E'], ['विषधर', '#F6C667'], ['शेषनाग', '#7FC8F8'],
 ];
 
-export const buildKundliPatrikaHtml = (report: KundliReport): string => {
-  const ganeshSrc = resolveAssetSrc(GANESH_COVER_PATH);
-  const devPhotoSrc = resolveAssetSrc(DEVELOPER_PHOTO_PATH);
+export interface KundliPdfAssetOverrides {
+  ganeshSrc?: string;
+  devPhotoSrc?: string;
+}
+
+export const buildKundliPatrikaHtml = (
+  report: KundliReport,
+  assetOverrides?: KundliPdfAssetOverrides
+): string => {
+  const ganeshSrc = assetOverrides?.ganeshSrc ?? resolveAssetSrc(GANESH_COVER_PATH);
+  const devPhotoSrc = assetOverrides?.devPhotoSrc ?? resolveAssetSrc(DEVELOPER_PHOTO_PATH);
   const generatedLabel = new Date(report.generatedAt).toLocaleDateString('hi-IN', {
     year: 'numeric',
     month: 'long',
@@ -700,9 +707,7 @@ export const buildKundliPatrikaHtml = (report: KundliReport): string => {
 <head>
   <meta charset="UTF-8"/>
   <title>संपूर्ण जन्म पत्रिका — ${esc(report.name)}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Serif+Devanagari:wght@500;600;700&display=swap" rel="stylesheet"/>
+  <link href="${SHARED_GOOGLE_FONTS_URL}" rel="stylesheet"/>
   <style>
     @page {
       size: A4;
@@ -710,8 +715,6 @@ export const buildKundliPatrikaHtml = (report: KundliReport): string => {
     }
     * {
       box-sizing: border-box;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
     }
     body {
       margin: 0;
@@ -721,6 +724,8 @@ export const buildKundliPatrikaHtml = (report: KundliReport): string => {
       font-family: "Noto Sans Devanagari", "Noto Serif Devanagari", Georgia, serif;
       font-size: 11px;
       line-height: 1.48;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
     }
     .sheet {
       width: 210mm;
@@ -728,8 +733,8 @@ export const buildKundliPatrikaHtml = (report: KundliReport): string => {
       background: #FFFFFF;
       position: relative;
       overflow: hidden;
-      margin: 14px auto;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+      margin: 12px auto;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
       display: flex;
       flex-direction: column;
     }
@@ -750,13 +755,8 @@ export const buildKundliPatrikaHtml = (report: KundliReport): string => {
     }
     .mandala-bg {
       background-color: #FFFFFF;
-      background-image:
-        radial-gradient(circle at 20% 15%, rgba(245, 130, 13, 0.06) 0, rgba(245, 130, 13, 0.06) 36px, transparent 37px),
-        radial-gradient(circle at 80% 18%, rgba(245, 130, 13, 0.05) 0, rgba(245, 130, 13, 0.05) 48px, transparent 49px),
-        radial-gradient(circle at 50% 50%, transparent 0, transparent 220px, rgba(0, 0, 0, 0.025) 221px, transparent 224px),
-        radial-gradient(circle at 12% 84%, rgba(245, 130, 13, 0.06) 0, rgba(245, 130, 13, 0.06) 44px, transparent 45px),
-        radial-gradient(circle at 88% 82%, rgba(245, 130, 13, 0.05) 0, rgba(245, 130, 13, 0.05) 56px, transparent 57px),
-        repeating-radial-gradient(circle at 0 0, rgba(0,0,0,0.018) 0, rgba(0,0,0,0.018) 1.5px, transparent 1.5px, transparent 22px);
+      border-top: 8px solid #F5820D;
+      border-bottom: 8px solid #F5820D;
     }
     /* ===== COVER PAGE ===== */
     .cover-sheet {
@@ -769,12 +769,12 @@ export const buildKundliPatrikaHtml = (report: KundliReport): string => {
       width: 100%;
     }
     .cover-ganesh {
-      width: 300px;
-      height: 300px;
+      width: 290px;
+      height: 290px;
       object-fit: contain;
       display: block;
       margin: 0 auto 24px;
-      mix-blend-mode: multiply;
+      border-radius: 20px;
     }
     .cover-invocation {
       font-family: "Noto Serif Devanagari", serif;
@@ -839,11 +839,9 @@ export const buildKundliPatrikaHtml = (report: KundliReport): string => {
     }
     /* ===== CONTENT PAGE CHROME (Reference Saffron Side Bars) ===== */
     .content-sheet {
-      border-left: 11px solid #F5820D;
-      border-right: 11px solid #F5820D;
-      background-image:
-        radial-gradient(circle at 96% 12%, rgba(245, 130, 13, 0.045) 0, rgba(245, 130, 13, 0.045) 85px, transparent 86px),
-        radial-gradient(circle at 6% 88%, rgba(245, 130, 13, 0.045) 0, rgba(245, 130, 13, 0.045) 110px, transparent 111px);
+      border-left: 10px solid #F5820D;
+      border-right: 10px solid #F5820D;
+      background: #FFFFFF;
     }
     .sheet-inner {
       flex: 1;
@@ -1317,7 +1315,6 @@ export const buildKundliPatrikaHtml = (report: KundliReport): string => {
       border-radius: 18px;
       padding: 4px;
       background: #FFF4D6;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
     }
     .closing-dev-photo {
       width: 100%;
@@ -1456,56 +1453,19 @@ export const buildKundliPatrikaHtml = (report: KundliReport): string => {
 };
 
 /**
- * Opens the browser's crisp vector Print / Save-as-PDF dialog using a hidden
- * same-origin iframe (never triggers popup blockers or window.open).
+ * Opens the browser's crisp vector Print / Save-as-PDF dialog using cached,
+ * downscaled images and a single non-blocking hidden iframe.
  */
-export const exportKundliPdf = (report: KundliReport, onStatus?: (msg: string) => void): void => {
+export const exportKundliPdf = async (
+  report: KundliReport,
+  onStatus?: (msg: string) => void
+): Promise<void> => {
   if (typeof document === 'undefined') return;
-  const html = buildKundliPatrikaHtml(report);
-
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('aria-hidden', 'true');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.srcdoc = html;
-
-  document.body.appendChild(iframe);
+  const assets = await getOptimizedPdfAssets();
+  const html = buildKundliPatrikaHtml(report, {
+    ganeshSrc: assets.ganeshSrc,
+    devPhotoSrc: assets.devPhotoSrc,
+  });
   onStatus?.('प्रिंट विंडो में “Save as PDF” चुनकर संपूर्ण 17-पृष्ठ जन्म पत्रिका सेव करें।');
-
-  const cleanup = () => {
-    window.setTimeout(() => {
-      if (iframe.parentNode) {
-        iframe.parentNode.removeChild(iframe);
-      }
-    }, 2000);
-  };
-
-  iframe.onload = () => {
-    const win = iframe.contentWindow;
-    if (!win) {
-      cleanup();
-      return;
-    }
-    const triggerPrint = () => {
-      try {
-        win.focus();
-        win.print();
-      } catch {
-        // Ignore restricted WebView print errors
-      } finally {
-        cleanup();
-      }
-    };
-
-    const docWithFonts = win.document as Document & {fonts?: {ready?: Promise<unknown>}};
-    if (docWithFonts.fonts?.ready) {
-      void docWithFonts.fonts.ready.then(() => window.setTimeout(triggerPrint, 350));
-    } else {
-      window.setTimeout(triggerPrint, 750);
-    }
-  };
+  exportHtmlAsPdf(html);
 };
