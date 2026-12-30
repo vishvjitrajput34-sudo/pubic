@@ -23,6 +23,7 @@ import {TENALI_RAMA_STORIES} from './data/tenaliRamaStories';
 import {AppUpdateBanner} from './components/AppUpdateBanner';
 import {LibraryView} from './components/LibraryView';
 import {loadAdSenseScript} from './lib/adsense';
+import {loadAdsterraSocialBar} from './lib/adsterra';
 
 const AboutDeveloperModal = lazy(() =>
   import('./components/AboutDeveloper').then((m) => ({default: m.AboutDeveloperModal}))
@@ -154,6 +155,7 @@ export default function App() {
     if (navigator.onLine) {
       const timerId = window.setTimeout(() => {
         void loadAdSenseScript();
+        loadAdsterraSocialBar();
         // Skip aggressive prefetching on slow/data-saver mobile connections
         const conn = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection;
         if (!conn?.saveData) {
