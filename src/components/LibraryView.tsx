@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   Bookmark,
   BookOpen,
@@ -31,6 +31,7 @@ interface LibraryViewProps {
   onEditStory: (story: Story) => void;
   onDeleteStory: (storyId: string) => void;
   onOpenKundli?: () => void;
+  openRashifalSignal?: number;
 }
 
 type CategoryFilter =
@@ -73,6 +74,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onEditStory,
   onDeleteStory,
   onOpenKundli,
+  openRashifalSignal = 0,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('All');
   const [selectedLanguage, setSelectedLanguage] = useState<'all' | 'en' | 'hi'>('all');
@@ -85,6 +87,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     const t = new Date();
     return new Date(t.getFullYear(), t.getMonth(), t.getDate());
   });
+
+  useEffect(() => {
+    if (openRashifalSignal > 0) {
+      setShowRashifalModal(true);
+    }
+  }, [openRashifalSignal]);
 
   const handleShiftDate = (deltaDays: number) => {
     setSelectedDate((prev) => new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + deltaDays));
@@ -216,15 +224,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             selectedDate={selectedDate}
             refreshKey={rashifalRefreshKey}
             onOpenModal={() => setShowRashifalModal(true)}
-          />
-          <RashifalModal
-            open={showRashifalModal}
-            initialDate={selectedDate}
-            onClose={() => {
-              setShowRashifalModal(false);
-              setRashifalRefreshKey((k) => k + 1);
-            }}
-            onOpenKundli={onOpenKundli}
           />
         </div>
       );
@@ -747,6 +746,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {visibleSections.map((id) => renderSection(id))}
 
       <AdUnit slot={ADSENSE_SLOTS.library} />
+
+      <RashifalModal
+        open={showRashifalModal}
+        initialDate={selectedDate}
+        onClose={() => {
+          setShowRashifalModal(false);
+          setRashifalRefreshKey((k) => k + 1);
+        }}
+        onOpenKundli={onOpenKundli}
+      />
 
       {/* Delete Confirmation Modal */}
       {storyPendingDelete && (

@@ -1,5 +1,6 @@
 import React, {lazy, Suspense, useCallback, useEffect, useMemo, useState} from 'react';
 import {
+  Bell,
   Bookmark,
   BookOpen,
   Feather,
@@ -24,9 +25,27 @@ import {AppUpdateBanner} from './components/AppUpdateBanner';
 import {LibraryView} from './components/LibraryView';
 import {loadAdSenseScript} from './lib/adsense';
 import {loadAdsterraSocialBar} from './lib/adsterra';
+import {
+  buildCombinedNotificationContent,
+  buildDailyDigest,
+  getDailyStreak,
+  getUnreadDigestCount,
+  loadDailyNotifPrefs,
+  markDigestSeenToday,
+  markReminderFiredToday,
+  saveDailyNotifPrefs,
+  sendSystemNotification,
+  shouldFireDailyReminderNow,
+  type DailyNotificationPrefs,
+} from './lib/dailyNotifications';
 
 const AboutDeveloperModal = lazy(() =>
   import('./components/AboutDeveloper').then((m) => ({default: m.AboutDeveloperModal}))
+);
+const DailyNotificationSheet = lazy(() =>
+  import('./components/DailyNotificationSheet').then((m) => ({
+    default: m.DailyNotificationSheet,
+  }))
 );
 const AppSettingsModal = lazy(() =>
   import('./components/AppSettingsModal').then((m) => ({default: m.AppSettingsModal}))
@@ -117,7 +136,56 @@ export default function App() {
   const [showDeveloperModal, setShowDeveloperModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [notifPrefs, setNotifPrefs] = useState<DailyNotificationPrefs>(() =>
+    loadDailyNotifPrefs()
+  );
+  const [dailyStreak] = useState(() => getDailyStreak(true));
+  const [showNotifSheet, setShowNotifSheet] = useState(false);
+  const [notifInitialTab, setNotifInitialTab] = useState<'feed' | 'settings'>('feed');
+  const [unreadNotifs, setUnreadNotifs] = useState<number>(() =>
+    getUnreadDigestCount(loadDailyNotifPrefs())
+  );
+  const [openRashifalSignal, setOpenRashifalSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+
+  const handleOpenNotifSheet = useCallback((tab: 'feed' | 'settings' = 'feed') => {
+    setNotifInitialTab(tab);
+    setShowNotifSheet(true);
+    markDigestSeenToday();
+    setUnreadNotifs(0);
+  }, []);
+
+  const handleChangeNotifPrefs = useCallback((next: DailyNotificationPrefs) => {
+    setNotifPrefs(next);
+    saveDailyNotifPrefs(next);
+  }, []);
+
+  // Run smart local daily reminder check on open, resume, and every 60s
+  useEffect(() => {
+    const checkAndFire = () => {
+      if (!shouldFireDailyReminderNow(notifPrefs)) return;
+      const digest = buildDailyDigest(new Date(), notifPrefs);
+      const {title, body} = buildCombinedNotificationContent(digest, notifPrefs);
+      markReminderFiredToday();
+      void sendSystemNotification(title, body, `lanternleaf-daily-${digest.dateKey}`);
+      setToast(`${digest.greeting}! आज का सुविचार व राशिफल तैयार है।`);
+      setUnreadNotifs(getUnreadDigestCount(notifPrefs));
+    };
+    const startTimer = window.setTimeout(checkAndFire, 1800);
+    const intervalId = window.setInterval(checkAndFire, 60000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setUnreadNotifs(getUnreadDigestCount(notifPrefs));
+        checkAndFire();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [notifPrefs]);
 
   // Sync global theme, font, font-scale, and Tailwind dark class on <html>
   useEffect(() => {
@@ -360,12 +428,27 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Settings, quick theme toggle & New Story action */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* Zone 3: Notification bell, settings, quick theme toggle & New Story action */}
+          <div className="flex items-center gap-1 shrink-0 sm:gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleOpenNotifSheet('feed')}
+              className="relative flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--app-muted)] transition-transform active:scale-95 hover:bg-black/5 hover:text-[var(--app-ink)] dark:hover:bg-white/10 cursor-pointer"
+              aria-label="दैनिक अपडेट और नोटिफ़िकेशन"
+              title="दैनिक सुविचार, राशिफल और रिमाइंडर"
+            >
+              <Bell className="h-5 w-5" />
+              {unreadNotifs > 0 && (
+                <span className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#F5820D] px-1 text-[9px] font-bold leading-none text-white tabular-nums ring-2 ring-[var(--app-bg)]">
+                  {unreadNotifs}
+                </span>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setShowSettingsModal(true)}
-              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--app-muted)] hover:bg-black/5 hover:text-[var(--app-ink)] dark:hover:bg-white/10 cursor-pointer"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--app-muted)] transition-transform active:scale-95 hover:bg-black/5 hover:text-[var(--app-ink)] dark:hover:bg-white/10 cursor-pointer"
               aria-label="Open settings"
               title="सेटिंग्स (लेआउट, थीम, फ़ॉन्ट, आवाज़)"
             >
@@ -424,6 +507,7 @@ export default function App() {
             }}
             onDeleteStory={handleDeleteCustomStory}
             onOpenKundli={() => setActiveTab('kundli')}
+            openRashifalSignal={openRashifalSignal}
           />
         )}
 
@@ -604,14 +688,17 @@ export default function App() {
                     if (item.id !== 'create') setEditingStory(null);
                     setActiveTab(item.id);
                   }}
-                  className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 transition-all active:scale-95 cursor-pointer ${
                     isActive
                       ? 'text-[#1A4A43] dark:text-[#E2B459]'
                       : 'text-[#5E6C68] dark:text-[#8E9E99]'
                   }`}
                 >
-                  <Icon className="h-[18px] w-[18px]" />
-                  <span className="text-[10px] font-medium tracking-tight whitespace-nowrap">
+                  {isActive && (
+                    <span className="absolute top-0 h-0.5 w-8 rounded-full bg-[#1A4A43] dark:bg-[#E2B459]" />
+                  )}
+                  <Icon className={`h-[18px] w-[18px] transition-transform ${isActive ? 'scale-105' : ''}`} />
+                  <span className={`text-[10px] tracking-tight whitespace-nowrap ${isActive ? 'font-bold' : 'font-medium'}`}>
                     {item.mobileLabel ?? item.label}
                   </span>
                 </button>
@@ -674,6 +761,24 @@ export default function App() {
             totalStories={allStories.length}
             onChangePrefs={setAppPrefs}
             onClose={() => setShowSettingsModal(false)}
+          />
+        )}
+
+        {/* Native-App Daily Notifications & Morning Digest Sheet */}
+        {showNotifSheet && (
+          <DailyNotificationSheet
+            open={showNotifSheet}
+            prefs={notifPrefs}
+            streak={dailyStreak}
+            initialTab={notifInitialTab}
+            onChangePrefs={handleChangeNotifPrefs}
+            onClose={() => setShowNotifSheet(false)}
+            onOpenRashifal={() => {
+              setActiveTab('library');
+              setOpenRashifalSignal((n) => n + 1);
+            }}
+            onOpenKundli={() => setActiveTab('kundli')}
+            onOpenBhakti={() => setActiveTab('bhakti')}
           />
         )}
       </Suspense>
