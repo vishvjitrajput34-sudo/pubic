@@ -25,6 +25,7 @@ import {
   type DailyNotificationPrefs,
   type DailyStreakState,
 } from '../lib/dailyNotifications';
+import {subscribeOneSignalPush} from '../lib/onesignal';
 import {PWAInstallButton} from './PWAInstallButton';
 
 interface DailyNotificationSheetProps {
@@ -128,6 +129,7 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
     setPermission(next);
     if (next === 'granted') {
       onChangePrefs({...prefs, enabled: true});
+      void subscribeOneSignalPush();
       const content = buildCombinedNotificationContent(digest, prefs);
       await sendSystemNotification(content.title, content.body, 'lanternleaf-welcome');
       showTempMsg('बढ़िया! नोटिफ़िकेशन चालू हो गए हैं और एक नमूना भेजा गया है।');
@@ -566,7 +568,7 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
               </section>
 
               <p className="px-1 text-[11px] leading-relaxed text-[#66736E] dark:text-[#95A49E]">
-                नोट: यह ऑफ़लाइन रिमाइंडर सिस्टम है — जब ऐप खुला या बैकग्राउंड से दोबारा खुलेगा तब समय पर नोटिफ़िकेशन मिलेगा। पूरी तरह बंद ऐप में सर्वर-पुश भेजने के लिए अलग बैकएंड पुश सर्वर चाहिए।
+                OneSignal बैकग्राउंड पुश जुड़ा है — एक बार अनुमति देने के बाद बंद ऐप में भी भेजे गए सभी दैनिक सुविचार व राशिफल नोटिफ़िकेशन मिलेंगे।
               </p>
             </div>
           )}

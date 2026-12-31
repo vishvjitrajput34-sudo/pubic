@@ -25,6 +25,7 @@ import {AppUpdateBanner} from './components/AppUpdateBanner';
 import {LibraryView} from './components/LibraryView';
 import {loadAdSenseScript} from './lib/adsense';
 import {loadAdsterraSocialBar} from './lib/adsterra';
+import {loadOneSignal} from './lib/onesignal';
 import {
   buildCombinedNotificationContent,
   buildDailyDigest,
@@ -224,6 +225,7 @@ export default function App() {
       const timerId = window.setTimeout(() => {
         void loadAdSenseScript();
         loadAdsterraSocialBar();
+        loadOneSignal();
         // Skip aggressive prefetching on slow/data-saver mobile connections
         const conn = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection;
         if (!conn?.saveData) {
