@@ -15,6 +15,27 @@ async function startServer() {
   const app = express();
   app.use(express.json({limit: '12mb'}));
 
+  app.use('/api/hast-rekha', (req, res, next) => {
+    const origin = req.headers.origin ?? '';
+    const allowOrigin =
+      origin === 'https://localhost' ||
+      origin === 'http://localhost' ||
+      origin === 'capacitor://localhost' ||
+      origin === 'https://pubic-omega.vercel.app' ||
+      origin.endsWith('.vercel.app')
+        ? origin
+        : '*';
+    res.setHeader('Access-Control-Allow-Origin', allowOrigin);
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
+    if (allowOrigin !== '*') res.setHeader('Vary', 'Origin');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.post('/api/hast-rekha', async (req, res) => {
     try {
       const {imageBase64, mimeType, userName} = req.body ?? {};

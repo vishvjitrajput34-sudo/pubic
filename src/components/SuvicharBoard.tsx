@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {applySpeechPreferences} from '../lib/appPreferences';
+import {speakText, stopSpeech} from '../lib/speech';
 import {
   Check,
   ChevronLeft,
@@ -47,9 +47,7 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
 
   useEffect(() => {
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeech();
     };
   }, []);
 
@@ -58,20 +56,19 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
   }\n\n— Lanternleaf दैनिक सुविचार पट्ट`;
 
   const handleToggleSpeak = useCallback(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (speaking) {
-      window.speechSynthesis.cancel();
+      stopSpeech();
       setSpeaking(false);
       return;
     }
-    window.speechSynthesis.cancel();
     const spoken = `${weekdayMeta.title}। ${suvichar.thought}। ${suvichar.subline ?? ''}`;
-    const utterance = new SpeechSynthesisUtterance(spoken);
-    applySpeechPreferences(utterance, 'hi-IN');
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
     setSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    const started = speakText(spoken, {
+      fallbackLang: 'hi-IN',
+      onEnd: () => setSpeaking(false),
+      onError: () => setSpeaking(false),
+    });
+    if (!started) setSpeaking(false);
   }, [speaking, suvichar.subline, suvichar.thought, weekdayMeta.title]);
 
   const handleCopy = useCallback(async () => {
@@ -139,7 +136,7 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (speaking) window.speechSynthesis?.cancel();
+                if (speaking) stopSpeech();
                 setSpeaking(false);
                 onShiftDay(-1);
               }}
@@ -153,7 +150,7 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (speaking) window.speechSynthesis?.cancel();
+                  if (speaking) stopSpeech();
                   setSpeaking(false);
                   onResetToday();
                 }}
@@ -165,7 +162,7 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (speaking) window.speechSynthesis?.cancel();
+                if (speaking) stopSpeech();
                 setSpeaking(false);
                 onShiftDay(1);
               }}

@@ -1,5 +1,12 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {applySpeechPreferences} from '../lib/appPreferences';
+import {
+  canPauseSpeech,
+  isSpeechSupported,
+  pauseSpeech,
+  resumeSpeech,
+  speakText,
+  stopSpeech as cancelSpeech,
+} from '../lib/speech';
 import {
   ArrowLeft,
   Bookmark,
@@ -129,16 +136,13 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
   const touchStartY = useRef<number | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
-  const speechSupported =
-    typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const speechSupported = isSpeechSupported();
 
   const stopSpeech = useCallback(() => {
-    if (speechSupported) {
-      window.speechSynthesis.cancel();
-    }
+    cancelSpeech();
     setIsSpeaking(false);
     setIsPaused(false);
-  }, [speechSupported]);
+  }, []);
 
   // Reset when switching to another story (e.g. Next Story button)
   useEffect(() => {
@@ -237,32 +241,41 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
     if (!spokenText) return;
 
     if (isSpeaking && !isPaused) {
-      window.speechSynthesis.pause();
-      setIsPaused(true);
+      if (canPauseSpeech() && pauseSpeech()) {
+        setIsPaused(true);
+      } else {
+        // Android native TTS does not support pause/resume — stop cleanly
+        stopSpeech();
+      }
       return;
     }
 
     if (isSpeaking && isPaused) {
-      window.speechSynthesis.resume();
-      setIsPaused(false);
-      return;
+      if (resumeSpeech()) {
+        setIsPaused(false);
+        return;
+      }
     }
 
-    window.speechSynthesis.cancel();
     const isHindi = story.language === 'hi';
-    const utterance = new SpeechSynthesisUtterance(spokenText);
-    applySpeechPreferences(utterance, isHindi ? 'hi-IN' : 'en-US');
-    utterance.onend = () => {
-      setIsSpeaking(false);
-      setIsPaused(false);
-    };
-    utterance.onerror = () => {
-      setIsSpeaking(false);
-      setIsPaused(false);
-    };
-    window.speechSynthesis.speak(utterance);
     setIsSpeaking(true);
     setIsPaused(false);
+    const started = speakText(spokenText, {
+      fallbackLang: isHindi ? 'hi-IN' : 'en-US',
+      rateOverride: settings.speechRate,
+      onEnd: () => {
+        setIsSpeaking(false);
+        setIsPaused(false);
+      },
+      onError: () => {
+        setIsSpeaking(false);
+        setIsPaused(false);
+      },
+    });
+    if (!started) {
+      setIsSpeaking(false);
+      setIsPaused(false);
+    }
   };
 
   const theme = THEME_STYLES[settings.theme];

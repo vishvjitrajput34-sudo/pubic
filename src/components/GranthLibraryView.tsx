@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {applySpeechPreferences} from '../lib/appPreferences';
+import {speakText, stopSpeech as cancelSpeech} from '../lib/speech';
 import {
   Check,
   ChevronLeft,
@@ -53,17 +53,13 @@ export const GranthLibraryView: React.FC = () => {
   const readerTopRef = useRef<HTMLDivElement | null>(null);
 
   const stopSpeech = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    cancelSpeech();
     setSpeakingId(null);
   }, []);
 
   useEffect(() => {
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      cancelSpeech();
     };
   }, []);
 
@@ -150,19 +146,17 @@ export const GranthLibraryView: React.FC = () => {
 
   const handleToggleSpeak = useCallback(
     (id: string, text: string) => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
       if (speakingId === id) {
         stopSpeech();
         return;
       }
-      window.speechSynthesis.cancel();
-      const cleaned = text.replace(/\n+/g, ' ').trim();
-      const utterance = new SpeechSynthesisUtterance(cleaned);
-      applySpeechPreferences(utterance, 'hi-IN');
-      utterance.onend = () => setSpeakingId((curr) => (curr === id ? null : curr));
-      utterance.onerror = () => setSpeakingId((curr) => (curr === id ? null : curr));
       setSpeakingId(id);
-      window.speechSynthesis.speak(utterance);
+      const started = speakText(text, {
+        fallbackLang: 'hi-IN',
+        onEnd: () => setSpeakingId((curr) => (curr === id ? null : curr)),
+        onError: () => setSpeakingId((curr) => (curr === id ? null : curr)),
+      });
+      if (!started) setSpeakingId(null);
     },
     [speakingId, stopSpeech]
   );

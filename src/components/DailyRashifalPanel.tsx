@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import {RASHI_META} from '../data/kundliData';
-import {applySpeechPreferences} from '../lib/appPreferences';
+import {speakText, stopSpeech} from '../lib/speech';
 import type {KundliInput} from '../lib/kundli';
 import {
   type DailyRashifal,
@@ -94,29 +94,26 @@ const useRashifalActions = (
   );
 
   const stopSpeaking = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopSpeech();
     setSpeaking(false);
   }, []);
 
   useEffect(() => stopSpeaking, [stopSpeaking]);
 
   const handleToggleSpeak = useCallback(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (speaking) {
       stopSpeaking();
       return;
     }
-    window.speechSynthesis.cancel();
     const prefix = ownerName ? `${ownerName} के लिए ` : '';
     const spoken = `${prefix}${data.weekdayHi}, ${data.dateLabelHi} का ${data.rashiNameHi} राशिफल। ${data.moodTitle}। ${data.summary} आज शुभ रंग है ${data.dressAdvice.primaryColorName}। ${data.dressAdvice.garmentTip} शुभ अंक ${data.auspicious.luckyNumber}, शुभ दिशा ${data.auspicious.luckyDirection}, और शुभ समय ${data.auspicious.luckyTime}। आज का शुभ कार्य: ${data.auspicious.auspiciousAct} सावधानी: ${data.auspicious.avoidTip}`;
-    const utterance = new SpeechSynthesisUtterance(spoken);
-    applySpeechPreferences(utterance, 'hi-IN');
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
     setSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    const started = speakText(spoken, {
+      fallbackLang: 'hi-IN',
+      onEnd: () => setSpeaking(false),
+      onError: () => setSpeaking(false),
+    });
+    if (!started) setSpeaking(false);
   }, [data, ownerName, speaking, stopSpeaking]);
 
   const handleCopy = useCallback(async () => {

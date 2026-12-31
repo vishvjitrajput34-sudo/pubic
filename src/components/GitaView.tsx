@@ -1,5 +1,5 @@
 import React, {useCallback, useMemo, useState} from 'react';
-import {applySpeechPreferences} from '../lib/appPreferences';
+import {speakText} from '../lib/speech';
 import {
   Check,
   Copy,
@@ -128,12 +128,8 @@ export const GitaView: React.FC<GitaViewProps> = ({onCreateCard}) => {
   };
 
   const handleReadAloud = (item: GitaShloka) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
     const spoken = `${item.sanskrit.replace(/\n/g, ' ')}। हिंदी भावार्थ। ${item.bhavarth}`;
-    const utterance = new SpeechSynthesisUtterance(spoken);
-    applySpeechPreferences(utterance, 'hi-IN');
-    window.speechSynthesis.speak(utterance);
+    speakText(spoken, {fallbackLang: 'hi-IN'});
   };
 
   const handleShuffle = () => {

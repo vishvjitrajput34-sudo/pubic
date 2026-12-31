@@ -15,7 +15,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import {applySpeechPreferences} from '../lib/appPreferences';
+import {speakText, stopSpeech} from '../lib/speech';
 import {
   buildCombinedNotificationContent,
   buildDailyDigest,
@@ -73,9 +73,7 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
       setFeedback(null);
     }
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeech();
       setSpeakingSuvichar(false);
     };
   }, [initialTab, open]);
@@ -95,21 +93,19 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
   }, []);
 
   const handleToggleSpeak = useCallback(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (speakingSuvichar) {
-      window.speechSynthesis.cancel();
+      stopSpeech();
       setSpeakingSuvichar(false);
       return;
     }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(
-      `${digest.greeting}। आज का सुविचार। ${digest.suvichar.thought}। आज का राशिफल, ${digest.rashifal.rashiNameHi}: ${digest.rashifal.moodTitle}। शुभ रंग: ${digest.rashifal.dressAdvice.primaryColorName}।`
-    );
-    applySpeechPreferences(u, 'hi-IN');
-    u.onend = () => setSpeakingSuvichar(false);
-    u.onerror = () => setSpeakingSuvichar(false);
+    const spoken = `${digest.greeting}। आज का सुविचार। ${digest.suvichar.thought}। आज का राशिफल, ${digest.rashifal.rashiNameHi}: ${digest.rashifal.moodTitle}। शुभ रंग: ${digest.rashifal.dressAdvice.primaryColorName}।`;
     setSpeakingSuvichar(true);
-    window.speechSynthesis.speak(u);
+    const started = speakText(spoken, {
+      fallbackLang: 'hi-IN',
+      onEnd: () => setSpeakingSuvichar(false),
+      onError: () => setSpeakingSuvichar(false),
+    });
+    if (!started) setSpeakingSuvichar(false);
   }, [digest, speakingSuvichar]);
 
   const handleShareSuvichar = useCallback(async () => {

@@ -25,8 +25,15 @@ import {
   type HomeSectionId,
   SPEECH_LANG_OPTIONS,
   THEME_OPTIONS,
-  applySpeechPreferences,
 } from '../lib/appPreferences';
+import {isNativePlatform} from '../lib/nativeBridge';
+import {
+  listAvailableVoices,
+  openNativeTtsInstall,
+  speakText,
+  stopSpeech,
+  type SpeechVoiceInfo,
+} from '../lib/speech';
 import {
   applyAppUpdate,
   checkForAppUpdate,
@@ -85,7 +92,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('layout');
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voices, setVoices] = useState<SpeechVoiceInfo[]>([]);
   const [testingVoice, setTestingVoice] = useState(false);
   const {updateAvailable, lastCheckedAt} = useAppUpdate();
   const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
@@ -102,22 +109,28 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeech();
     };
   }, [onClose]);
 
-  // Populate installed speechSynthesis voices
+  // Populate installed native Android TTS / web speechSynthesis voices
   useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    let active = true;
     const loadVoices = () => {
-      setVoices(window.speechSynthesis.getVoices());
+      void listAvailableVoices().then((list) => {
+        if (active) setVoices(list);
+      });
     };
     loadVoices();
-    window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+    if (!isNativePlatform() && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+      return () => {
+        active = false;
+        window.speechSynthesis.removeEventListener('voiceschanged', loadVoices);
+      };
+    }
     return () => {
-      window.speechSynthesis.removeEventListener('voiceschanged', loadVoices);
+      active = false;
     };
   }, []);
 
@@ -150,23 +163,22 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   };
 
   const handleTestVoice = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (testingVoice) {
-      window.speechSynthesis.cancel();
+      stopSpeech();
       setTestingVoice(false);
       return;
     }
-    window.speechSynthesis.cancel();
     const isEnglish = prefs.speech.lang === 'en-IN' || prefs.speech.lang === 'en-US';
     const sample = isEnglish
       ? 'Namaste! Your reading voice speed, language, and pitch settings are ready.'
       : 'नमस्ते! आपकी आवाज़, भाषा, गति और पिच की सेटिंग सफलतापूर्वक लागू हो गई है।';
-    const u = new SpeechSynthesisUtterance(sample);
-    applySpeechPreferences(u, isEnglish ? 'en-IN' : 'hi-IN');
-    u.onend = () => setTestingVoice(false);
-    u.onerror = () => setTestingVoice(false);
     setTestingVoice(true);
-    window.speechSynthesis.speak(u);
+    const started = speakText(sample, {
+      fallbackLang: isEnglish ? 'en-IN' : 'hi-IN',
+      onEnd: () => setTestingVoice(false),
+      onError: () => setTestingVoice(false),
+    });
+    if (!started) setTestingVoice(false);
   };
 
   const handleResetDefaults = () => {
@@ -596,23 +608,35 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleTestVoice}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-accent)] px-5 text-sm font-semibold text-[var(--app-accent-fg)] transition-opacity hover:opacity-90 cursor-pointer"
-                >
-                  {testingVoice ? (
-                    <>
-                      <Square className="h-4 w-4" />
-                      <span>आवाज़ रोकें</span>
-                    </>
-                  ) : (
-                    <>
-                      <Volume2 className="h-4 w-4" />
-                      <span>आवाज़ जाँचें (Test Voice)</span>
-                    </>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleTestVoice}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--app-accent)] px-5 text-sm font-semibold text-[var(--app-accent-fg)] transition-opacity hover:opacity-90 cursor-pointer"
+                  >
+                    {testingVoice ? (
+                      <>
+                        <Square className="h-4 w-4" />
+                        <span>आवाज़ रोकें</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-4 w-4" />
+                        <span>आवाज़ जाँचें (Test Voice)</span>
+                      </>
+                    )}
+                  </button>
+                  {isNativePlatform() && (
+                    <button
+                      type="button"
+                      onClick={() => void openNativeTtsInstall()}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] px-4 text-xs font-semibold text-[var(--app-ink)] hover:bg-black/5 cursor-pointer dark:hover:bg-white/10"
+                    >
+                      <Download className="h-4 w-4" />
+                      <span>हिंदी आवाज़ पैक जाँचें</span>
+                    </button>
                   )}
-                </button>
+                </div>
               </div>
             </div>
           )}

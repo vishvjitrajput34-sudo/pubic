@@ -2,6 +2,9 @@ import {analyzePalmWithGemini, HastRekhaApiError} from '../server/hastRekhaServi
 
 interface VercelReq {
   method?: string;
+  headers?: {
+    origin?: string;
+  };
   body?: {
     imageBase64?: string;
     mimeType?: string;
@@ -12,12 +15,40 @@ interface VercelReq {
 interface VercelRes {
   status: (code: number) => VercelRes;
   json: (data: unknown) => void;
+  end: () => void;
   setHeader: (name: string, value: string) => void;
 }
 
+const applyCorsHeaders = (req: VercelReq, res: VercelRes): void => {
+  const origin = req.headers?.origin ?? '';
+  const allowOrigin =
+    origin === 'https://localhost' ||
+    origin === 'http://localhost' ||
+    origin === 'capacitor://localhost' ||
+    origin === 'https://pubic-omega.vercel.app' ||
+    origin.endsWith('.vercel.app')
+      ? origin
+      : '*';
+
+  res.setHeader('Access-Control-Allow-Origin', allowOrigin);
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
+  res.setHeader('Access-Control-Max-Age', '86400');
+  if (allowOrigin !== '*') {
+    res.setHeader('Vary', 'Origin');
+  }
+};
+
 export default async function handler(req: VercelReq, res: VercelRes) {
+  applyCorsHeaders(req, res);
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+    res.setHeader('Allow', 'POST, OPTIONS');
     res.status(405).json({error: 'Only POST method is allowed.'});
     return;
   }

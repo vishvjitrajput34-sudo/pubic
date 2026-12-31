@@ -1,5 +1,5 @@
 import React, {useCallback, useMemo, useState} from 'react';
-import {applySpeechPreferences} from '../lib/appPreferences';
+import {speakText} from '../lib/speech';
 import {
   Check,
   Copy,
@@ -159,11 +159,7 @@ export const JokesShayariView: React.FC<JokesShayariViewProps> = ({onCreateCard}
   };
 
   const handleReadAloud = (item: ShortTextItem) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(item.text.replace(/\n/g, ' '));
-    applySpeechPreferences(utterance, 'hi-IN');
-    window.speechSynthesis.speak(utterance);
+    speakText(item.text.replace(/\n/g, ' '), {fallbackLang: 'hi-IN'});
   };
 
   const handleShuffle = () => {
