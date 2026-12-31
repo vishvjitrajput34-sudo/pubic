@@ -6,6 +6,7 @@ import {
   FileDown,
   Hand,
   Loader2,
+  Printer,
   Share2,
   Sparkles,
   Trash2,
@@ -17,12 +18,16 @@ import {generateKundliReport, type KundliInput, type KundliReport} from '../lib/
 import {buildKundliPatrikaHtml, exportKundliPdf} from '../lib/kundliPdf';
 import {
   getOptimizedPdfAssets,
+  isMobileOrStandaloneApp,
+  type GeneratedPdfResult,
   type OptimizedPdfAssets,
+  type PdfExportMode,
   printPreviewIframe,
 } from '../lib/pdfExport';
 import {AdUnit} from './AdUnit';
 import {DailyRashifalWidget} from './DailyRashifalPanel';
 import {KundliChartSvg} from './KundliChartSvg';
+import {PdfReadyBar} from './PdfReadyBar';
 
 const HastRekhaAiView = lazy(() =>
   import('./HastRekhaAiView').then((mod) => ({default: mod.HastRekhaAiView}))
@@ -78,8 +83,21 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState<{done: number; total: number} | null>(null);
+  const [readyPdf, setReadyPdf] = useState<GeneratedPdfResult | null>(null);
   const [pdfAssets, setPdfAssets] = useState<OptimizedPdfAssets | null>(null);
   const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  useEffect(() => {
+    const currentUrl = readyPdf?.url;
+    return () => {
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+    };
+  }, [readyPdf]);
+
+  useEffect(() => {
+    setReadyPdf(null);
+  }, [report]);
 
   useEffect(() => {
     if (!showPdfPreview || pdfAssets) return;
@@ -177,23 +195,43 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
     ].join('\n');
   }, [report]);
 
-  const handleExportPdf = useCallback(async () => {
-    if (!report || isExportingPdf) return;
-    if (showPdfPreview && printPreviewIframe(previewIframeRef.current)) {
-      setPdfNotice('प्रिंट विंडो में “Save as PDF” चुनकर संपूर्ण 17-पृष्ठ जन्म पत्रिका सेव करें।');
-      window.setTimeout(() => setPdfNotice(null), 5000);
-      return;
-    }
-    setIsExportingPdf(true);
-    try {
-      await exportKundliPdf(report, (msg) => {
-        setPdfNotice(msg);
+  const handleExportPdf = useCallback(
+    async (mode: PdfExportMode = 'auto') => {
+      if (!report || isExportingPdf) return;
+      const shouldPrintDirectly =
+        mode === 'print' || (mode === 'auto' && !isMobileOrStandaloneApp());
+
+      if (shouldPrintDirectly && showPdfPreview && printPreviewIframe(previewIframeRef.current)) {
+        setPdfNotice('प्रिंट विंडो में “Save as PDF” चुनकर संपूर्ण 17-पृष्ठ जन्म पत्रिका सेव करें।');
         window.setTimeout(() => setPdfNotice(null), 5000);
-      });
-    } finally {
-      setIsExportingPdf(false);
-    }
-  }, [isExportingPdf, report, showPdfPreview]);
+        return;
+      }
+
+      setIsExportingPdf(true);
+      setPdfProgress(null);
+      try {
+        await exportKundliPdf(
+          report,
+          (msg) => {
+            setPdfNotice(msg);
+            window.setTimeout(() => setPdfNotice(null), 5000);
+          },
+          {
+            mode,
+            onProgress: (done, total) => setPdfProgress({done, total}),
+            onReady: (result) => setReadyPdf(result),
+          }
+        );
+      } catch {
+        setPdfNotice('PDF बनाने में समस्या आई — कृपया दोबारा प्रयास करें या “प्रिंट” चुनें।');
+        window.setTimeout(() => setPdfNotice(null), 6000);
+      } finally {
+        setIsExportingPdf(false);
+        setPdfProgress(null);
+      }
+    },
+    [isExportingPdf, report, showPdfPreview]
+  );
 
   const pdfPreviewHtml = useMemo(
     () =>
@@ -471,20 +509,34 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
               <button
                 type="button"
                 disabled={isExportingPdf}
-                onClick={() => void handleExportPdf()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#F5820D] px-4 text-xs font-semibold text-white cursor-pointer hover:bg-[#DC7208] disabled:opacity-70"
+                onClick={() => void handleExportPdf('auto')}
+                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#F5820D] px-4 text-xs font-semibold text-white cursor-pointer hover:bg-[#DC7208] disabled:opacity-70 tabular-nums"
               >
                 {isExportingPdf ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <FileDown className="h-3.5 w-3.5" />
                 )}
-                <span>{isExportingPdf ? 'तैयार हो रहा है...' : 'संपूर्ण 17-पृष्ठ PDF'}</span>
+                <span>
+                  {isExportingPdf
+                    ? pdfProgress
+                      ? `PDF ${pdfProgress.done}/${pdfProgress.total}`
+                      : 'तैयार हो रहा है...'
+                    : 'संपूर्ण 17-पृष्ठ PDF'}
+                </span>
               </button>
             </div>
           </header>
 
-          {pdfNotice && (
+          {readyPdf && (
+            <PdfReadyBar
+              pdf={readyPdf}
+              title={`${report.name} की जन्म कुंडली`}
+              onClose={() => setReadyPdf(null)}
+            />
+          )}
+
+          {pdfNotice && !readyPdf && (
             <div className="border-b border-[#E5D2A6] bg-[#FFF5DF] px-6 py-2.5 text-xs font-semibold text-[#7C1D13] sm:px-8 print:hidden dark:border-[#3A3524] dark:bg-[#232118] dark:text-[#F0D388]">
               {pdfNotice}
             </div>
@@ -1375,15 +1427,31 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
                 <button
                   type="button"
                   disabled={isExportingPdf || !pdfPreviewHtml}
-                  onClick={() => void handleExportPdf()}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#C95B14] cursor-pointer disabled:opacity-65"
+                  onClick={() => void handleExportPdf('download')}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-bold text-[#C95B14] cursor-pointer disabled:opacity-65 tabular-nums"
                 >
                   {isExportingPdf ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <FileDown className="h-4 w-4" />
                   )}
-                  <span>{isExportingPdf ? 'तैयार...' : 'PDF सेव करें'}</span>
+                  <span>
+                    {isExportingPdf
+                      ? pdfProgress
+                        ? `${pdfProgress.done}/${pdfProgress.total}`
+                        : 'तैयार...'
+                      : 'PDF डाउनलोड'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isExportingPdf || !pdfPreviewHtml}
+                  onClick={() => void handleExportPdf('print')}
+                  aria-label="प्रिंट करें"
+                  className="hidden sm:inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white/15 px-3 text-xs font-semibold text-white hover:bg-white/25 cursor-pointer disabled:opacity-50"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>प्रिंट</span>
                 </button>
                 <button
                   type="button"
@@ -1395,6 +1463,14 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
                 </button>
               </div>
             </div>
+            {readyPdf && (
+              <PdfReadyBar
+                pdf={readyPdf}
+                title={`${report.name} की जन्म कुंडली`}
+                onClose={() => setReadyPdf(null)}
+                compact
+              />
+            )}
             {pdfPreviewHtml ? (
               <iframe
                 ref={previewIframeRef}

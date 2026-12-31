@@ -17,13 +17,66 @@ export const resolveAssetSrc = (assetPath: string): string => {
   return assetPath;
 };
 
+export interface GeneratedPdfResult {
+  blob: Blob;
+  url: string;
+  fileName: string;
+  sizeLabel: string;
+  pageCount: number;
+}
+
+export type PdfExportMode = 'auto' | 'download' | 'print';
+
+export interface PdfExportOptions {
+  onProgress?: (done: number, total: number) => void;
+  onReady?: (pdf: GeneratedPdfResult) => void;
+  mode?: PdfExportMode;
+}
+
 const optimizedImageCache = new Map<string, string>();
 let activePrintIframe: HTMLIFrameElement | null = null;
 let activeCleanupTimer: number | null = null;
 
 /**
+ * Detects phones, tablets, WebViews, and installed PWAs/TWAs where
+ * iframe.contentWindow.print() is ignored, blank, or unsupported.
+ */
+export const isMobileOrStandaloneApp = (): boolean => {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile|wv|WebView|SamsungBrowser|OPR|UCBrowser/i.test(
+    ua
+  );
+  const touchMac = /Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
+  const standalone =
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: fullscreen)').matches ||
+    Boolean((navigator as Navigator & {standalone?: boolean}).standalone);
+  const narrowScreen = window.innerWidth > 0 && window.innerWidth <= 900;
+  return mobileUa || touchMac || standalone || narrowScreen;
+};
+
+export const sanitizePdfFileName = (rawName: string, fallback: string): string => {
+  const cleaned = (rawName || '')
+    .replace(/\.pdf$/i, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '')
+    .slice(0, 48);
+  const base = cleaned || fallback;
+  return `${base}.pdf`;
+};
+
+export const formatPdfSize = (bytes: number): string => {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+};
+
+/**
  * Downscales large images once in memory to compact JPEG data URLs so exported
- * PDFs stay crisp, lightweight (<500 KB), and open instantaneously on mobile.
+ * PDFs stay crisp, lightweight, and open instantaneously on mobile.
  */
 export const downscaleImageForPdf = (
   rawSrc: string,
@@ -139,6 +192,11 @@ const waitWithTimeout = (promise: Promise<unknown>, ms: number): Promise<void> =
     );
   });
 
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+
 const cleanupActiveIframe = () => {
   if (activeCleanupTimer !== null) {
     window.clearTimeout(activeCleanupTimer);
@@ -148,6 +206,214 @@ const cleanupActiveIframe = () => {
     activePrintIframe.parentNode.removeChild(activePrintIframe);
   }
   activePrintIframe = null;
+};
+
+/**
+ * Generates a real, downloadable A4 PDF Blob directly inside the browser
+ * (lazy-loading jsPDF + html2canvas on demand). Works reliably on Android Chrome,
+ * installed PWAs, TWAs, WebViews, iOS Safari, and Desktop without window.print().
+ */
+export const generatePdfBlobFromHtml = async (
+  html: string,
+  onProgress?: (done: number, total: number) => void
+): Promise<{blob: Blob; pageCount: number}> => {
+  if (typeof document === 'undefined') {
+    throw new Error('Document unavailable');
+  }
+
+  const [{jsPDF}, html2canvasModule] = await Promise.all([
+    import('jspdf'),
+    import('html2canvas'),
+  ]);
+  const html2canvas = html2canvasModule.default;
+
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '-10000px';
+  iframe.style.top = '0';
+  iframe.style.width = '794px';
+  iframe.style.height = '1123px';
+  iframe.style.border = '0';
+  iframe.style.pointerEvents = 'none';
+  iframe.style.background = '#FFFFFF';
+  document.body.appendChild(iframe);
+
+  try {
+    const win = iframe.contentWindow;
+    const doc = win?.document;
+    if (!win || !doc) {
+      throw new Error('Could not initialize PDF renderer');
+    }
+
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    // Force exact A4 pixel geometry, strip shadows/margins, and reset letter-spacing
+    // so Chromium Canvas2D HarfBuzz shapes Hindi Devanagari matras cleanly.
+    const override = doc.createElement('style');
+    override.textContent = `
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 794px !important;
+        background: #FFFFFF !important;
+      }
+      .sheet {
+        width: 794px !important;
+        min-height: 1122px !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+      * {
+        letter-spacing: 0px !important;
+      }
+    `;
+    doc.head?.appendChild(override);
+
+    const fontDoc = doc as Document & {fonts?: {ready?: Promise<unknown>}};
+    const waitTasks: Promise<unknown>[] = [waitForImages(doc)];
+    if (navigator.onLine && fontDoc.fonts?.ready) {
+      waitTasks.push(fontDoc.fonts.ready);
+    }
+    await waitWithTimeout(Promise.all(waitTasks), 2200);
+    await nextFrame();
+
+    const sheets = Array.from(doc.querySelectorAll('.sheet')) as HTMLElement[];
+    if (sheets.length === 0) {
+      throw new Error('No PDF pages found');
+    }
+
+    const A4_W_MM = 210;
+    const A4_H_MM = 297;
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+      compress: true,
+    });
+
+    // Use moderate scale on mobile to keep RAM safe and PDF size compact.
+    const renderScale = isMobileOrStandaloneApp() ? 1.4 : 1.5;
+
+    for (let i = 0; i < sheets.length; i++) {
+      onProgress?.(i + 1, sheets.length);
+      const sheet = sheets[i];
+      const captureH = Math.max(1122, Math.ceil(sheet.scrollHeight));
+      iframe.style.height = `${captureH}px`;
+
+      const canvas = await html2canvas(sheet, {
+        scale: renderScale,
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: '#FFFFFF',
+        width: 794,
+        height: captureH,
+        windowWidth: 794,
+        windowHeight: captureH,
+        logging: false,
+        scrollX: 0,
+        scrollY: 0,
+      });
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.8);
+      if (i > 0) {
+        pdf.addPage('a4', 'portrait');
+      }
+
+      // Preserve aspect ratio if any sheet slightly exceeds standard A4 height.
+      const imgAspect = canvas.height / Math.max(1, canvas.width);
+      let drawW = A4_W_MM;
+      let drawH = drawW * imgAspect;
+      if (drawH > A4_H_MM) {
+        drawH = A4_H_MM;
+        drawW = drawH / imgAspect;
+      }
+      const offsetX = (A4_W_MM - drawW) / 2;
+      pdf.addImage(imgData, 'JPEG', offsetX, 0, drawW, drawH, undefined, 'FAST');
+
+      // Release backing buffer immediately to avoid Android WebView OOM on 17-page PDFs.
+      canvas.width = 0;
+      canvas.height = 0;
+
+      // Yield a frame so mobile UI updates progress smoothly.
+      await nextFrame();
+    }
+
+    const blob = pdf.output('blob');
+    return {blob, pageCount: sheets.length};
+  } finally {
+    if (iframe.parentNode) {
+      iframe.parentNode.removeChild(iframe);
+    }
+  }
+};
+
+/**
+ * Triggers a native browser file download using a Blob URL without revoking
+ * immediately (Android Download Manager reads blob URLs asynchronously).
+ */
+export const triggerPdfDownload = (blob: Blob, fileName: string): string => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  window.setTimeout(() => {
+    if (link.parentNode) {
+      link.parentNode.removeChild(link);
+    }
+  }, 1500);
+  return url;
+};
+
+/**
+ * Shares a generated PDF file via the native Android/iOS share sheet so users
+ * can open it in a PDF viewer, save to Drive/Files, or send on WhatsApp.
+ */
+export const sharePdfFile = async (
+  blob: Blob,
+  fileName: string,
+  title: string
+): Promise<'shared' | 'unsupported' | 'cancelled'> => {
+  if (typeof navigator === 'undefined' || !navigator.share) {
+    return 'unsupported';
+  }
+  try {
+    const file = new File([blob], fileName, {type: 'application/pdf'});
+    if (navigator.canShare && !navigator.canShare({files: [file]})) {
+      return 'unsupported';
+    }
+    await navigator.share({title, files: [file]});
+    return 'shared';
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return 'cancelled';
+    }
+    return 'unsupported';
+  }
+};
+
+export const exportHtmlAsPdfFile = async (
+  html: string,
+  fileName: string,
+  onProgress?: (done: number, total: number) => void
+): Promise<GeneratedPdfResult> => {
+  const {blob, pageCount} = await generatePdfBlobFromHtml(html, onProgress);
+  const url = triggerPdfDownload(blob, fileName);
+  return {
+    blob,
+    url,
+    fileName,
+    sizeLabel: formatPdfSize(blob.size),
+    pageCount,
+  };
 };
 
 /**
@@ -187,7 +453,8 @@ export const printPreviewIframe = (iframe: HTMLIFrameElement | null): boolean =>
 
 /**
  * Writes HTML directly to a single reusable hidden iframe via document.write
- * (avoiding giant srcdoc attribute escaping) and triggers crisp vector Save-as-PDF.
+ * (avoiding giant srcdoc attribute escaping) and triggers crisp vector Save-as-PDF
+ * on desktop browsers.
  */
 export const exportHtmlAsPdf = (html: string): void => {
   if (typeof document === 'undefined') return;

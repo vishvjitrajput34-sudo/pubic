@@ -2,10 +2,14 @@ import type {DivisionalChart, KundliReport, PlanetPosition} from './kundli';
 import {
   DEVELOPER_PHOTO_PATH,
   exportHtmlAsPdf,
+  exportHtmlAsPdfFile,
   GANESH_COVER_PATH,
   getOptimizedPdfAssets,
+  isMobileOrStandaloneApp,
   resolveAssetSrc,
+  sanitizePdfFileName,
   SHARED_GOOGLE_FONTS_URL,
+  type PdfExportOptions,
 } from './pdfExport';
 
 const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEw8M2KGGGPhtKvLO2S';
@@ -79,7 +83,7 @@ const renderNorthDiamondSvg = (
     return `<text x="${rashiPos[0]}" y="${rashiPos[1]}" text-anchor="middle" dominant-baseline="middle" font-size="11.5" font-weight="700" fill="#B86B00">${rNum}</text>${pTexts}`;
   }).join('');
 
-  return `<svg viewBox="0 0 300 300" width="100%" style="max-width:${maxWidthPx}px;display:block;margin:0 auto;">
+  return `<svg viewBox="0 0 300 300" width="${maxWidthPx}" height="${maxWidthPx}" style="width:100%;max-width:${maxWidthPx}px;height:auto;display:block;margin:0 auto;">
     <rect x="4" y="4" width="292" height="292" fill="#FFF8BE" stroke="#E0A526" stroke-width="3"/>
     <line x1="4" y1="4" x2="296" y2="296" stroke="#E0A526" stroke-width="1.8"/>
     <line x1="296" y1="4" x2="4" y2="296" stroke="#E0A526" stroke-width="1.8"/>
@@ -1453,12 +1457,16 @@ export const buildKundliPatrikaHtml = (
 };
 
 /**
- * Opens the browser's crisp vector Print / Save-as-PDF dialog using cached,
- * downscaled images and a single non-blocking hidden iframe.
+ * Exports the complete 17-page Kundli Patrika PDF.
+ * On phones, tablets, WebViews, and installed PWAs/TWAs (or when mode="download"),
+ * generates a real downloadable .pdf file via lazy-loaded jsPDF + html2canvas so
+ * users never hit broken mobile iframe.print() dialogs. On desktop, opens crisp
+ * vector Print / Save-as-PDF unless mode="download" is requested.
  */
 export const exportKundliPdf = async (
   report: KundliReport,
-  onStatus?: (msg: string) => void
+  onStatus?: (msg: string) => void,
+  exportOptions?: PdfExportOptions
 ): Promise<void> => {
   if (typeof document === 'undefined') return;
   const assets = await getOptimizedPdfAssets();
@@ -1466,6 +1474,23 @@ export const exportKundliPdf = async (
     ganeshSrc: assets.ganeshSrc,
     devPhotoSrc: assets.devPhotoSrc,
   });
+
+  const mode = exportOptions?.mode ?? 'auto';
+  const shouldDownloadFile =
+    mode === 'download' || (mode === 'auto' && isMobileOrStandaloneApp());
+
+  if (shouldDownloadFile) {
+    const fileName = sanitizePdfFileName(
+      `Janam_Kundli_${report.name}_${report.dob}`,
+      'Janam_Kundli_Patrika'
+    );
+    onStatus?.('PDF फ़ाइल तैयार की जा रही है… कृपया प्रतीक्षा करें।');
+    const result = await exportHtmlAsPdfFile(html, fileName, exportOptions?.onProgress);
+    exportOptions?.onReady?.(result);
+    onStatus?.(`संपूर्ण 17-पृष्ठ PDF तैयार है (${result.sizeLabel})।`);
+    return;
+  }
+
   onStatus?.('प्रिंट विंडो में “Save as PDF” चुनकर संपूर्ण 17-पृष्ठ जन्म पत्रिका सेव करें।');
   exportHtmlAsPdf(html);
 };

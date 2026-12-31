@@ -7,10 +7,14 @@ import type {
 import {
   DEVELOPER_PHOTO_PATH,
   exportHtmlAsPdf,
+  exportHtmlAsPdfFile,
   GANESH_COVER_PATH,
   getOptimizedPdfAssets,
+  isMobileOrStandaloneApp,
   resolveAssetSrc,
+  sanitizePdfFileName,
   SHARED_GOOGLE_FONTS_URL,
+  type PdfExportOptions,
 } from './pdfExport';
 
 const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEw8M2KGGGPhtKvLO2S';
@@ -812,12 +816,16 @@ export const buildHastRekhaPatrikaHtml = ({
 };
 
 /**
- * Opens the browser's crisp vector Print / Save-as-PDF dialog using cached,
- * downscaled images and a single non-blocking hidden iframe.
+ * Exports the complete 7-page Hast Rekha Patrika PDF.
+ * On phones, tablets, WebViews, and installed PWAs/TWAs (or when mode="download"),
+ * generates a real downloadable .pdf file via lazy-loaded jsPDF + html2canvas so
+ * users never hit broken mobile iframe.print() dialogs. On desktop, opens crisp
+ * vector Print / Save-as-PDF unless mode="download" is requested.
  */
 export const exportHastRekhaPdf = async (
   options: HastRekhaPdfOptions,
-  onStatus?: (msg: string) => void
+  onStatus?: (msg: string) => void,
+  exportOptions?: PdfExportOptions
 ): Promise<void> => {
   if (typeof document === 'undefined') return;
   const assets = await getOptimizedPdfAssets(options.palmPhotoUrl);
@@ -827,6 +835,23 @@ export const exportHastRekhaPdf = async (
     ganeshSrc: assets.ganeshSrc,
     devPhotoSrc: assets.devPhotoSrc,
   });
+
+  const mode = exportOptions?.mode ?? 'auto';
+  const shouldDownloadFile =
+    mode === 'download' || (mode === 'auto' && isMobileOrStandaloneApp());
+
+  if (shouldDownloadFile) {
+    const fileName = sanitizePdfFileName(
+      `Hast_Rekha_${options.userName || 'Patrika'}`,
+      'Hast_Rekha_Patrika'
+    );
+    onStatus?.('PDF फ़ाइल तैयार की जा रही है… कृपया प्रतीक्षा करें।');
+    const result = await exportHtmlAsPdfFile(html, fileName, exportOptions?.onProgress);
+    exportOptions?.onReady?.(result);
+    onStatus?.(`संपूर्ण 7-पृष्ठ PDF तैयार है (${result.sizeLabel})।`);
+    return;
+  }
+
   onStatus?.('प्रिंट विंडो में “Save as PDF” चुनकर संपूर्ण 7-पृष्ठ हस्तरेखा पत्रिका सेव करें।');
   exportHtmlAsPdf(html);
 };
