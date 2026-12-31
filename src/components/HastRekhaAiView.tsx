@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import {buildHastRekhaPatrikaHtml, exportHastRekhaPdf} from '../lib/hastRekhaPdf';
+import {getApiBaseUrl} from '../lib/nativeBridge';
 import {
   getOptimizedPdfAssets,
   isMobileOrStandaloneApp,
@@ -600,7 +601,7 @@ export const HastRekhaAiView: React.FC = () => {
     setReport(null);
 
     try {
-      const response = await fetch('/api/hast-rekha', {
+      const response = await fetch(`${getApiBaseUrl()}/api/hast-rekha`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({

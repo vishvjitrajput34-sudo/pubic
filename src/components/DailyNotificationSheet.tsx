@@ -25,6 +25,12 @@ import {
   type DailyNotificationPrefs,
   type DailyStreakState,
 } from '../lib/dailyNotifications';
+import {
+  isNativePlatform,
+  requestNativeNotificationPermission,
+  scheduleNativeDailyNotification,
+  sendNativeTestNotification,
+} from '../lib/nativeBridge';
 import {subscribeOneSignalPush} from '../lib/onesignal';
 import {PWAInstallButton} from './PWAInstallButton';
 
@@ -125,6 +131,21 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
   }, [digest, showTempMsg]);
 
   const handleRequestPermission = async () => {
+    if (isNativePlatform()) {
+      const nativePerm = await requestNativeNotificationPermission();
+      setPermission(nativePerm);
+      if (nativePerm === 'granted') {
+        onChangePrefs({...prefs, enabled: true});
+        const content = buildCombinedNotificationContent(digest, prefs);
+        await scheduleNativeDailyNotification(prefs, content.title, content.body);
+        await sendNativeTestNotification(content.title, content.body);
+        showTempMsg('बढ़िया! दैनिक ऑफ़लाइन अलार्म नोटिफ़िकेशन चालू हो गए हैं।');
+      } else {
+        showTempMsg('नोटिफ़िकेशन अनुमति बंद है — फोन की App Settings से Allow करें।');
+      }
+      return;
+    }
+
     const next = await requestNotificationPermission();
     setPermission(next);
     if (next === 'granted') {
@@ -141,6 +162,17 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
   };
 
   const handleSendTest = async () => {
+    if (isNativePlatform()) {
+      const content = buildCombinedNotificationContent(digest, prefs);
+      const ok = await sendNativeTestNotification(content.title, content.body);
+      if (ok) {
+        showTempMsg('टेस्ट नोटिफ़िकेशन भेज दिया गया — ऊपर नोटिफ़िकेशन बार देखें!');
+      } else {
+        showTempMsg('नोटिफ़िकेशन अनुमति बंद है — फोन की App Settings से चालू करें।');
+      }
+      return;
+    }
+
     const currentPerm = getNotificationPermissionStatus();
     if (currentPerm === 'default') {
       await handleRequestPermission();

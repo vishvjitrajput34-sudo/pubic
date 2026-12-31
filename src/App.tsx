@@ -25,6 +25,13 @@ import {AppUpdateBanner} from './components/AppUpdateBanner';
 import {LibraryView} from './components/LibraryView';
 import {loadAdSenseScript} from './lib/adsense';
 import {loadAdsterraSocialBar} from './lib/adsterra';
+import {
+  hideNativeSplash,
+  initNativeBackButton,
+  scheduleNativeDailyNotification,
+  syncNativeStatusBar,
+  triggerLightHaptic,
+} from './lib/nativeBridge';
 import {loadOneSignal} from './lib/onesignal';
 import {
   buildCombinedNotificationContent,
@@ -188,12 +195,63 @@ export default function App() {
     };
   }, [notifPrefs]);
 
-  // Sync global theme, font, font-scale, and Tailwind dark class on <html>
+  // Sync global theme, font, font-scale, Tailwind dark class, and native Android status bar
   useEffect(() => {
     applyAppPreferencesToDocument(appPrefs);
     saveAppPreferences(appPrefs);
     saveDarkMode(appPrefs.theme === 'midnight');
+    void syncNativeStatusBar(appPrefs.theme === 'midnight');
   }, [appPrefs]);
+
+  // Hide native splash screen cleanly once React mounts & reschedule offline Android daily alarm
+  useEffect(() => {
+    void hideNativeSplash();
+  }, []);
+
+  useEffect(() => {
+    const digest = buildDailyDigest(new Date(), notifPrefs);
+    const {title, body} = buildCombinedNotificationContent(digest, notifPrefs);
+    void scheduleNativeDailyNotification(notifPrefs, title, body);
+  }, [notifPrefs]);
+
+  // Handle Android hardware back button (close open reader/modals or go back to Library)
+  useEffect(() => {
+    return initNativeBackButton(() => {
+      if (activeStory) {
+        setActiveStory(null);
+        return true;
+      }
+      if (showNotifSheet) {
+        setShowNotifSheet(false);
+        return true;
+      }
+      if (showSettingsModal) {
+        setShowSettingsModal(false);
+        return true;
+      }
+      if (showDeveloperModal) {
+        setShowDeveloperModal(false);
+        return true;
+      }
+      if (showPrivacyModal) {
+        setShowPrivacyModal(false);
+        return true;
+      }
+      if (activeTab !== 'library') {
+        setEditingStory(null);
+        setActiveTab('library');
+        return true;
+      }
+      return false;
+    });
+  }, [
+    activeStory,
+    activeTab,
+    showDeveloperModal,
+    showNotifSheet,
+    showPrivacyModal,
+    showSettingsModal,
+  ]);
 
   // Load offline custom stories from IndexedDB and softly warm artwork cache once online
   useEffect(() => {
@@ -687,6 +745,7 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    void triggerLightHaptic();
                     if (item.id !== 'create') setEditingStory(null);
                     setActiveTab(item.id);
                   }}
