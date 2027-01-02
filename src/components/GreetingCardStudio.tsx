@@ -27,13 +27,35 @@ import {
   PHOTO_FILTERS,
   TOTAL_GREETING_TEMPLATES,
 } from '../data/greetingTemplates';
+import {
+  HINDU_ONLY_BG_IDS,
+  ISLAMIC_CARD_BACKGROUNDS,
+  ISLAMIC_GREETING_CATEGORIES,
+  ISLAMIC_GREETING_TEMPLATES,
+  TOTAL_ISLAMIC_GREETING_TEMPLATES,
+} from '../data/islamicGreetingTemplates';
 import {GITA_CHAPTERS, GITA_SHLOKAS} from '../data/gitaData';
+import {HADITH_CATEGORIES, HADITH_COLLECTION, QURAN_SURAHS} from '../data/islamicData';
 import {INITIAL_JOKES, JOKE_CATEGORIES} from '../data/jokesData';
 import {INITIAL_SHAYARI, SHAYARI_CATEGORIES} from '../data/shayariData';
 import type {FaithMode} from '../lib/appPreferences';
 import {compressImageFile} from '../lib/storage';
 
-export type CardTemplateSource = 'greeting' | 'shayari' | 'jokes' | 'gita';
+export type CardTemplateSource = 'greeting' | 'shayari' | 'jokes' | 'gita' | 'islamic';
+
+const ISLAMIC_BG_IDS = new Set<string>(ISLAMIC_CARD_BACKGROUNDS.map((b) => b.id));
+
+interface StudioTemplate {
+  id: string;
+  index: number;
+  category: string;
+  titleHi: string;
+  messageHi: string;
+  footerTag: string;
+  bgId: string;
+  textColor: string;
+  kind?: 'quran' | 'hadith';
+}
 
 export interface GreetingCardDraft {
   id: string;
@@ -53,7 +75,14 @@ const GITA_BG_CYCLE = [
   'img-misty-peaks',
 ];
 
-const getSuggestedBgId = (source: CardTemplateSource, category: string): string => {
+const getSuggestedBgId = (
+  source: CardTemplateSource,
+  category: string,
+  isMuslim = false
+): string => {
+  if (source === 'islamic') {
+    return category.toLowerCase().includes('हदीस') ? 'img-hadith-art' : 'img-quran-banner';
+  }
   if (source === 'gita') {
     const chMatch = category.match(/\d+/);
     const num = chMatch ? Number(chMatch[0]) : 1;
@@ -63,11 +92,11 @@ const getSuggestedBgId = (source: CardTemplateSource, category: string): string 
     const map: Record<string, string> = {
       'मोहब्बत': 'img-moon-rose',
       'ज़िंदगी': 'img-misty-peaks',
-      'प्रेरणा': 'img-chariot-sun',
+      'प्रेरणा': isMuslim ? 'img-hijri-sky' : 'img-chariot-sun',
       'दोस्ती': 'img-tea-house',
       'दर्द व तन्हाई': 'img-rain-station',
       'यादें': 'img-vintage-paper',
-      'एटीट्यूड व स्वाभिमान': 'img-peacock-royal',
+      'एटीट्यूड व स्वाभिमान': isMuslim ? 'grad-obsidian-gold' : 'img-peacock-royal',
       'खामोशी व रात': 'grad-indigo-night',
     };
     return map[category] ?? 'img-moon-rose';
@@ -85,7 +114,7 @@ const getSuggestedBgId = (source: CardTemplateSource, category: string): string 
     };
     return map[cleanCat] ?? 'img-comedy-pop';
   }
-  return 'img-chariot-sun';
+  return isMuslim ? 'img-hijri-sky' : 'img-chariot-sun';
 };
 
 type StudioTab = 'templates' | 'photo' | 'corner' | 'text';
@@ -172,7 +201,9 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
   const bgFileRef = useRef<HTMLInputElement | null>(null);
   const avatarFileRef = useRef<HTMLInputElement | null>(null);
 
-  const initial = GREETING_TEMPLATES[0];
+  const initial: StudioTemplate = isMuslim
+    ? ISLAMIC_GREETING_TEMPLATES[0]
+    : GREETING_TEMPLATES[0];
   const [studioTab, setStudioTab] = useState<StudioTab>('templates');
   const [templateSource, setTemplateSource] = useState<CardTemplateSource>('greeting');
   const [bgFilter, setBgFilter] = useState<BgFilter>('all');
@@ -229,9 +260,17 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
   const [downloaded, setDownloaded] = useState(false);
   const [sharing, setSharing] = useState(false);
 
+  const availableBackgrounds = useMemo(
+    () =>
+      isMuslim
+        ? CARD_BACKGROUNDS.filter((b) => !HINDU_ONLY_BG_IDS.has(b.id))
+        : CARD_BACKGROUNDS.filter((b) => !ISLAMIC_BG_IDS.has(b.id)),
+    [isMuslim]
+  );
+
   const activeBg = useMemo(
-    () => CARD_BACKGROUNDS.find((b) => b.id === bgId) ?? CARD_BACKGROUNDS[0],
-    [bgId]
+    () => availableBackgrounds.find((b) => b.id === bgId) ?? availableBackgrounds[0] ?? CARD_BACKGROUNDS[0],
+    [availableBackgrounds, bgId]
   );
 
   // Resolve and load background image (custom uploaded photo takes priority)
@@ -426,7 +465,11 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
     const titleSize = Math.round((aspect === 'story' ? 68 : 60) * fontScale);
     ctx.fillStyle = textColor;
     ctx.font = `700 ${titleSize}px "Noto Serif Devanagari", Georgia, serif`;
-    const titleLines = wrapLines(ctx, title.trim() || 'शुभकामना संदेश', maxTextWidth);
+    const titleLines = wrapLines(
+      ctx,
+      title.trim() || (isMuslim ? 'मुबारकबाद संदेश' : 'शुभकामना संदेश'),
+      maxTextWidth
+    );
     for (const line of titleLines) {
       ctx.fillText(line, contentX, cursorY);
       cursorY += Math.round(titleSize * 1.28);
@@ -618,6 +661,7 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
     avatarPanY,
     badgeRingColor,
     badgeBgEnabled,
+    isMuslim,
   ]);
 
   useEffect(() => {
@@ -630,7 +674,7 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
   const deferredSearch = useDeferredValue(searchQuery);
   const appliedDraftIdRef = useRef<string | null>(null);
 
-  // Pre-fill card when user clicks "कार्ड बनाएँ" from Jokes & Shayari tab
+  // Pre-fill card when user clicks "कार्ड बनाएँ" from Bhakti/Ibadat or Jokes & Shayari tabs
   useEffect(() => {
     if (!initialDraft || appliedDraftIdRef.current === initialDraft.id) return;
     appliedDraftIdRef.current = initialDraft.id;
@@ -641,25 +685,82 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
     setFooterTag(initialDraft.footerTag ?? '');
     setCustomPhotoUrl(null);
     const targetBgId =
-      initialDraft.bgId ?? getSuggestedBgId(initialDraft.source, initialDraft.title);
-    const bgMeta = CARD_BACKGROUNDS.find((b) => b.id === targetBgId);
+      initialDraft.bgId ?? getSuggestedBgId(initialDraft.source, initialDraft.title, isMuslim);
+    const bgMeta =
+      availableBackgrounds.find((b) => b.id === targetBgId) ??
+      CARD_BACKGROUNDS.find((b) => b.id === targetBgId);
     if (bgMeta) {
       setBgId(bgMeta.id);
       setTextColor(bgMeta.defaultTextColor);
     }
     setStudioTab('photo');
-  }, [initialDraft]);
+  }, [initialDraft, isMuslim, availableBackgrounds]);
 
-  // Unified template pool combining Greetings (5,000), Shayari (5,200), and Jokes (5,200)
-  const shayariAsTemplates = useMemo<GreetingTemplate[]>(
+  // Unified template pools
+  const islamicGreetingAsTemplates = useMemo<StudioTemplate[]>(
+    () =>
+      ISLAMIC_GREETING_TEMPLATES.map((item) => ({
+        id: item.id,
+        index: item.index,
+        category: item.category,
+        titleHi: item.titleHi,
+        messageHi: item.messageHi,
+        footerTag: item.footerTag,
+        bgId: item.bgId,
+        textColor: item.textColor,
+      })),
+    []
+  );
+
+  const quranHadithAsTemplates = useMemo<StudioTemplate[]>(() => {
+    const list: StudioTemplate[] = [];
+    let idx = 1;
+    for (const surah of QURAN_SURAHS) {
+      for (const verse of surah.verses) {
+        const bgId = idx % 2 === 1 ? 'img-quran-banner' : 'img-islamic-allah';
+        const bgMeta = CARD_BACKGROUNDS.find((b) => b.id === bgId);
+        list.push({
+          id: `card-quran-${surah.id}-${verse.ayah}`,
+          index: idx++,
+          category: 'क़ुरआन मजीद',
+          titleHi: `${surah.titleHi} · आयत ${verse.ayah}`,
+          messageHi: `${verse.arabic}\n\n${verse.meaningHi}`,
+          footerTag: `क़ुरआन मजीद · सूरह ${surah.surahNumber}`,
+          bgId,
+          textColor: bgMeta?.defaultTextColor ?? '#FFF6D8',
+          kind: 'quran',
+        });
+      }
+    }
+    for (const hadith of HADITH_COLLECTION) {
+      const bgId = idx % 2 === 0 ? 'img-hadith-art' : 'img-hijri-sky';
+      const bgMeta = CARD_BACKGROUNDS.find((b) => b.id === bgId);
+      list.push({
+        id: `card-hadith-${hadith.id}`,
+        index: idx++,
+        category: hadith.category,
+        titleHi: hadith.titleHi,
+        messageHi: hadith.arabic
+          ? `${hadith.arabic}\n\n${hadith.translationHi}`
+          : hadith.translationHi,
+        footerTag: `हदीस शरीफ़ · ${hadith.source}`,
+        bgId,
+        textColor: bgMeta?.defaultTextColor ?? '#FFE8A3',
+        kind: 'hadith',
+      });
+    }
+    return list;
+  }, []);
+
+  const shayariAsTemplates = useMemo<StudioTemplate[]>(
     () =>
       INITIAL_SHAYARI.map((item, idx) => {
-        const bgId = getSuggestedBgId('shayari', item.category);
+        const bgId = getSuggestedBgId('shayari', item.category, isMuslim);
         const bgMeta = CARD_BACKGROUNDS.find((b) => b.id === bgId);
         return {
           id: `card-sh-${item.id}`,
           index: idx + 1,
-          category: 'shayari' as GreetingCategoryId,
+          category: 'shayari',
           titleHi: item.category,
           messageHi: item.text,
           footerTag: item.author ? `— ${item.author}` : `हिंदी शायरी · ${item.category}`,
@@ -667,18 +768,18 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
           textColor: bgMeta?.defaultTextColor ?? '#FFF4DE',
         };
       }),
-    []
+    [isMuslim]
   );
 
-  const jokesAsTemplates = useMemo<GreetingTemplate[]>(
+  const jokesAsTemplates = useMemo<StudioTemplate[]>(
     () =>
       INITIAL_JOKES.map((item, idx) => {
-        const bgId = getSuggestedBgId('jokes', item.category);
+        const bgId = getSuggestedBgId('jokes', item.category, isMuslim);
         const bgMeta = CARD_BACKGROUNDS.find((b) => b.id === bgId);
         return {
           id: `card-jk-${item.id}`,
           index: idx + 1,
-          category: 'shayari' as GreetingCategoryId,
+          category: 'shayari',
           titleHi: `चुटकुला · ${item.category}`,
           messageHi: item.text,
           footerTag: 'हँसी-मज़ाक · Lanternleaf',
@@ -686,10 +787,10 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
           textColor: bgMeta?.defaultTextColor ?? '#FFFFFF',
         };
       }),
-    []
+    [isMuslim]
   );
 
-  const gitaAsTemplates = useMemo<GreetingTemplate[]>(() => {
+  const gitaAsTemplates = useMemo<StudioTemplate[]>(() => {
     const chMap = new Map(GITA_CHAPTERS.map((c) => [c.chapter, c.titleHi]));
     return GITA_SHLOKAS.map((item, idx) => {
       const bgId = GITA_BG_CYCLE[(item.chapter - 1) % GITA_BG_CYCLE.length];
@@ -708,12 +809,64 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
     });
   }, []);
 
-  const activeTemplatePool = useMemo(() => {
+  // Automatically swap defaults when user toggles Hindu ↔ Muslim in Settings
+  const prevFaithRef = useRef<FaithMode>(faithMode);
+  useEffect(() => {
+    if (prevFaithRef.current === faithMode) return;
+    prevFaithRef.current = faithMode;
+    setCategoryFilter('all');
+    setSearchQuery('');
+    setVisibleCount(TEMPLATE_PAGE_SIZE);
+    if (faithMode === 'muslim') {
+      if (templateSource === 'gita') setTemplateSource('islamic');
+      else if (templateSource === 'greeting') {
+        const nextTpl = ISLAMIC_GREETING_TEMPLATES[0];
+        setSelectedTemplateId(nextTpl.id);
+        setTitle(nextTpl.titleHi);
+        setMessage(nextTpl.messageHi);
+        setFooterTag(nextTpl.footerTag);
+        if (!customPhotoUrl) {
+          setBgId(nextTpl.bgId);
+          setTextColor(nextTpl.textColor);
+        }
+      } else if (HINDU_ONLY_BG_IDS.has(bgId) && !customPhotoUrl) {
+        setBgId('img-hijri-sky');
+        setTextColor('#FFF4DE');
+      }
+    } else {
+      if (templateSource === 'islamic') setTemplateSource('greeting');
+      if (templateSource === 'greeting' || templateSource === 'islamic') {
+        const nextTpl = GREETING_TEMPLATES[0];
+        setSelectedTemplateId(nextTpl.id);
+        setTitle(nextTpl.titleHi);
+        setMessage(nextTpl.messageHi);
+        setFooterTag(nextTpl.footerTag);
+        if (!customPhotoUrl) {
+          setBgId(nextTpl.bgId);
+          setTextColor(nextTpl.textColor);
+        }
+      } else if (ISLAMIC_BG_IDS.has(bgId) && !customPhotoUrl) {
+        setBgId('img-moon-rose');
+        setTextColor('#FFF4DE');
+      }
+    }
+  }, [faithMode, templateSource, bgId, customPhotoUrl]);
+
+  const activeTemplatePool = useMemo<StudioTemplate[]>(() => {
     if (templateSource === 'shayari') return shayariAsTemplates;
     if (templateSource === 'jokes') return jokesAsTemplates;
     if (templateSource === 'gita' && !isMuslim) return gitaAsTemplates;
-    return GREETING_TEMPLATES;
-  }, [templateSource, shayariAsTemplates, jokesAsTemplates, gitaAsTemplates, isMuslim]);
+    if (templateSource === 'islamic' && isMuslim) return quranHadithAsTemplates;
+    return isMuslim ? islamicGreetingAsTemplates : GREETING_TEMPLATES;
+  }, [
+    templateSource,
+    shayariAsTemplates,
+    jokesAsTemplates,
+    gitaAsTemplates,
+    quranHadithAsTemplates,
+    islamicGreetingAsTemplates,
+    isMuslim,
+  ]);
 
   const activeCategoryChips = useMemo(() => {
     if (templateSource === 'shayari') {
@@ -728,8 +881,17 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
         label: `अध्याय ${c.chapter}`,
       }));
     }
-    return GREETING_CATEGORIES.map((c) => ({id: c.id, label: c.labelHi}));
-  }, [templateSource]);
+    if (templateSource === 'islamic') {
+      return [
+        {id: 'quran', label: 'क़ुरआन मजीद'},
+        {id: 'hadith', label: 'हदीस शरीफ़'},
+        ...HADITH_CATEGORIES.slice(1).map((cat) => ({id: `hcat-${cat}`, label: cat})),
+      ];
+    }
+    return isMuslim
+      ? ISLAMIC_GREETING_CATEGORIES.map((c) => ({id: c.id, label: c.labelHi}))
+      : GREETING_CATEGORIES.map((c) => ({id: c.id, label: c.labelHi}));
+  }, [templateSource, isMuslim]);
 
   const filteredTemplates = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
@@ -741,6 +903,13 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
           if (t.titleHi !== categoryFilter) return false;
         } else if (templateSource === 'jokes') {
           if (t.titleHi !== `चुटकुला · ${categoryFilter}`) return false;
+        } else if (templateSource === 'islamic') {
+          if (categoryFilter === 'quran' && t.kind !== 'quran') return false;
+          if (categoryFilter === 'hadith' && t.kind !== 'hadith') return false;
+          if (categoryFilter.startsWith('hcat-')) {
+            const catLabel = categoryFilter.replace('hcat-', '');
+            if (t.category !== catLabel) return false;
+          }
         } else {
           const chNum = categoryFilter.replace('ch-', '');
           if (!t.footerTag.startsWith(`अध्याय ${chNum}:`)) return false;
@@ -764,12 +933,12 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
   const filteredBackgrounds = useMemo(
     () =>
       bgFilter === 'all'
-        ? CARD_BACKGROUNDS
-        : CARD_BACKGROUNDS.filter((b) => b.type === bgFilter),
-    [bgFilter]
+        ? availableBackgrounds
+        : availableBackgrounds.filter((b) => b.type === bgFilter),
+    [availableBackgrounds, bgFilter]
   );
 
-  const applyTemplate = (tpl: GreetingTemplate) => {
+  const applyTemplate = (tpl: StudioTemplate | GreetingTemplate) => {
     setSelectedTemplateId(tpl.id);
     setTitle(tpl.titleHi);
     setMessage(tpl.messageHi);
@@ -786,11 +955,15 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
     if (pick) applyTemplate(pick);
   };
 
-  const totalAllItems =
-    TOTAL_GREETING_TEMPLATES +
-    INITIAL_SHAYARI.length +
-    INITIAL_JOKES.length +
-    GITA_SHLOKAS.length;
+  const totalAllItems = isMuslim
+    ? TOTAL_ISLAMIC_GREETING_TEMPLATES +
+      quranHadithAsTemplates.length +
+      INITIAL_SHAYARI.length +
+      INITIAL_JOKES.length
+    : TOTAL_GREETING_TEMPLATES +
+      INITIAL_SHAYARI.length +
+      INITIAL_JOKES.length +
+      GITA_SHLOKAS.length;
 
   const handleUploadFile = (
     file: File | undefined,
@@ -829,7 +1002,7 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `shubhkamna-card-${Date.now()}.${ext}`;
+        a.download = `${isMuslim ? 'mubarakbad-card' : 'shubhkamna-card'}-${Date.now()}.${ext}`;
         a.click();
         URL.revokeObjectURL(url);
         setDownloaded(true);
@@ -876,7 +1049,11 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
         canvas.toBlob(resolve, mime, exportFormat === 'png' ? undefined : exportQuality)
       );
       if (blob && typeof navigator !== 'undefined' && navigator.share) {
-        const file = new File([blob], `shubhkamna-sandesh.${ext}`, {type: mime});
+        const file = new File(
+          [blob],
+          `${isMuslim ? 'mubarakbad-sandesh' : 'shubhkamna-sandesh'}.${ext}`,
+          {type: mime}
+        );
         if (navigator.canShare && navigator.canShare({files: [file]})) {
           await navigator.share({files: [file], title, text: caption});
           setSharing(false);
@@ -958,10 +1135,14 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--app-ink)] sm:text-3xl">
-            शुभकामना संदेश व फ़ोटो कार्ड स्टूडियो
+            {isMuslim
+              ? 'मुबारकबाद व इस्लामी कार्ड स्टूडियो'
+              : 'शुभकामना संदेश व फ़ोटो कार्ड स्टूडियो'}
           </h2>
           <p className="mt-1 text-sm text-[var(--app-muted)]">
-            {totalAllItems.toLocaleString('en-IN')} तैयार हिंदी शुभकामना, शायरी, चुटकुले व गीता श्लोक · {CARD_BACKGROUNDS.length} बैकग्राउंड।
+            {isMuslim
+              ? `${totalAllItems.toLocaleString('en-IN')} तैयार मुबारकबाद, क़ुरआन व हदीस, शायरी और चुटकुले · ${availableBackgrounds.length} बैकग्राउंड।`
+              : `${totalAllItems.toLocaleString('en-IN')} तैयार हिंदी शुभकामना, शायरी, चुटकुले व गीता श्लोक · ${availableBackgrounds.length} बैकग्राउंड।`}
           </p>
         </div>
         <button
@@ -1130,15 +1311,20 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
             {studioTab === 'templates' && (
               <div className="space-y-4">
                 {/* Source Switcher */}
-                <div
-                  className={`grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-bg)]/80 p-1 ${
-                    isMuslim ? 'sm:grid-cols-3' : 'sm:grid-cols-4'
-                  }`}
-                >
+                <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-bg)]/80 p-1 sm:grid-cols-4">
                   {(
                     (isMuslim
                       ? [
-                          {id: 'greeting', label: 'शुभकामनाएँ', count: TOTAL_GREETING_TEMPLATES},
+                          {
+                            id: 'greeting',
+                            label: 'मुबारकबाद',
+                            count: TOTAL_ISLAMIC_GREETING_TEMPLATES,
+                          },
+                          {
+                            id: 'islamic',
+                            label: 'क़ुरआन व हदीस',
+                            count: quranHadithAsTemplates.length,
+                          },
                           {id: 'shayari', label: 'शायरी', count: INITIAL_SHAYARI.length},
                           {id: 'jokes', label: 'चुटकुले', count: INITIAL_JOKES.length},
                         ]
@@ -1190,15 +1376,17 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
                       setVisibleCount(TEMPLATE_PAGE_SIZE);
                     }}
                     placeholder={
-                      templateSource === 'gita'
-                        ? '2.47, कर्म, आत्मा, अध्याय या गीता श्लोक खोजें...'
-                        : templateSource === 'shayari'
-                          ? 'मोहब्बत, ज़िंदगी, दोस्ती, कवि का नाम या #120 खोजें...'
-                          : templateSource === 'jokes'
-                            ? 'स्कूल, दोस्ती, पति-पत्नी, डॉक्टर, पप्पू या #120 खोजें...'
-                            : isMuslim
-                              ? 'ईद मुबारक, जुमा, नया साल, शायरी या #120 खोजें...'
-                              : 'रामनवमी, नया साल, दीपावली, शायरी, सुप्रभात या #120 खोजें...'
+                      templateSource === 'islamic'
+                        ? 'सूरह, आयत, हदीस, ईमान, सब्र या दुआ खोजें...'
+                        : templateSource === 'gita'
+                          ? '2.47, कर्म, आत्मा, अध्याय या गीता श्लोक खोजें...'
+                          : templateSource === 'shayari'
+                            ? 'मोहब्बत, ज़िंदगी, दोस्ती, कवि का नाम या #120 खोजें...'
+                            : templateSource === 'jokes'
+                              ? 'स्कूल, दोस्ती, पति-पत्नी, डॉक्टर, पप्पू या #120 खोजें...'
+                              : isMuslim
+                                ? 'ईद मुबारक, रमज़ान, जुमा, निकाह, दुआ या #120 खोजें...'
+                                : 'रामनवमी, नया साल, दीपावली, शायरी, सुप्रभात या #120 खोजें...'
                     }
                     className="min-h-[44px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] pl-10 pr-4 text-sm text-[var(--app-ink)] placeholder:text-[var(--app-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                   />
@@ -1291,7 +1479,9 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
                   <div className="rounded-2xl border border-[var(--app-border)] p-3.5">
                     <p className="text-xs font-bold text-[var(--app-ink)]">अपनी बैकग्राउंड फ़ोटो लगाएँ</p>
                     <p className="mt-0.5 text-[11px] text-[var(--app-muted)]">
-                      गैलरी से कोई भी फ़ोटो चुनें और उस पर शुभकामना लिखें
+                      {isMuslim
+                        ? 'गैलरी से कोई भी फ़ोटो चुनें और उस पर मुबारकबाद लिखें'
+                        : 'गैलरी से कोई भी फ़ोटो चुनें और उस पर शुभकामना लिखें'}
                     </p>
                     <div className="mt-3 flex gap-2">
                       <button
@@ -1347,19 +1537,19 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-bold text-[var(--app-ink)]">
-                      तैयार बैकग्राउंड लाइब्रेरी ({CARD_BACKGROUNDS.length})
+                      तैयार बैकग्राउंड लाइब्रेरी ({availableBackgrounds.length})
                     </p>
                     <div className="inline-flex gap-1">
                       {(
                         [
-                          {id: 'all', label: `सभी (${CARD_BACKGROUNDS.length})`},
+                          {id: 'all', label: `सभी (${availableBackgrounds.length})`},
                           {
                             id: 'image',
-                            label: `आर्ट/फ़ोटो (${CARD_BACKGROUNDS.filter((b) => b.type === 'image').length})`,
+                            label: `आर्ट/फ़ोटो (${availableBackgrounds.filter((b) => b.type === 'image').length})`,
                           },
                           {
                             id: 'gradient',
-                            label: `ग्रेडिएंट (${CARD_BACKGROUNDS.filter((b) => b.type === 'gradient').length})`,
+                            label: `ग्रेडिएंट (${availableBackgrounds.filter((b) => b.type === 'gradient').length})`,
                           },
                         ] as const
                       ).map((f) => (
@@ -1450,7 +1640,7 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
                         {id: 'none', label: 'कोई नहीं'},
                         {id: 'gold', label: 'सुनहरा बॉर्डर'},
                         {id: 'double', label: 'द्वैत फ़्रेम'},
-                        {id: 'corners', label: 'शुभ कोने'},
+                        {id: 'corners', label: isMuslim ? 'ख़ूबसूरत कोने' : 'शुभ कोने'},
                       ] as const
                     ).map((fr) => (
                       <button
@@ -1653,7 +1843,9 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
                         setSenderSubtitle(val);
                         if (val.trim()) setShowCornerBadge(true);
                       }}
-                      placeholder="हार्दिक शुभकामनाओं सहित"
+                      placeholder={
+                        isMuslim ? 'दुआओं व मुबारकबाद सहित' : 'हार्दिक शुभकामनाओं सहित'
+                      }
                       className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                     />
                   </label>
@@ -1734,7 +1926,9 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
                           className="h-3.5 w-3.5 rounded-full border border-black/20"
                           style={{backgroundColor: c.color}}
                         />
-                        <span>{c.labelHi}</span>
+                        <span>
+                          {isMuslim && c.labelHi === 'केसरिया' ? 'अम्बर' : c.labelHi}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -1830,7 +2024,9 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-bold">शुभकामना संदेश / शायरी</span>
+                  <span className="text-xs font-bold">
+                    {isMuslim ? 'मुबारकबाद संदेश / दुआ / शायरी' : 'शुभकामना संदेश / शायरी'}
+                  </span>
                   <textarea
                     rows={5}
                     value={message}
@@ -1864,7 +2060,7 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
                         setSenderSubtitle(val);
                         if (val.trim()) setShowCornerBadge(true);
                       }}
-                      placeholder="शुभकामनाओं सहित"
+                      placeholder={isMuslim ? 'मुबारकबाद सहित' : 'शुभकामनाओं सहित'}
                       className="min-h-[42px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                     />
                   </label>
@@ -1889,7 +2085,9 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
                           className="h-3.5 w-3.5 rounded-full border border-black/20"
                           style={{backgroundColor: c.color}}
                         />
-                        <span>{c.labelHi}</span>
+                        <span>
+                          {isMuslim && c.labelHi === 'केसरिया' ? 'अम्बर' : c.labelHi}
+                        </span>
                       </button>
                     ))}
                   </div>

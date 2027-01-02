@@ -1,3 +1,5 @@
+import {ISLAMIC_CARD_BACKGROUNDS} from './islamicGreetingTemplates';
+
 export type GreetingCategoryId =
   | 'ramnavami'
   | 'newyear'
@@ -40,6 +42,8 @@ export interface CardBackgroundOption {
 }
 
 export const CARD_BACKGROUNDS: CardBackgroundOption[] = [
+  // === Islamic Sacred & Festive Art Backdrops ===
+  ...ISLAMIC_CARD_BACKGROUNDS,
   // === Offline Artistic & Festive Image Backdrops ===
   {
     id: 'img-temple-diya',

@@ -619,11 +619,15 @@ export default function App() {
               onCreateIslamicCard={(payload) => {
                 setCardDraft({
                   id: payload.id,
-                  source: 'shayari',
+                  source: 'islamic',
                   title: payload.title,
                   message: payload.message,
                   footerTag: payload.footerTag,
-                  bgId: 'grad-indigo-night',
+                  bgId: payload.id.startsWith('ayah-')
+                    ? 'img-quran-banner'
+                    : payload.id.startsWith('hadith-')
+                      ? 'img-hadith-art'
+                      : 'img-hijri-sky',
                 });
                 setEditingStory(null);
                 setCreateMode('card');
@@ -708,7 +712,9 @@ export default function App() {
                   }`}
                 >
                   <ImageIcon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">कार्ड स्टूडियो (15K+)</span>
+                  <span className="truncate">
+                    {isMuslim ? 'मुबारकबाद कार्ड स्टूडियो' : 'कार्ड स्टूडियो (15K+)'}
+                  </span>
                 </button>
                 <button
                   type="button"
