@@ -1,11 +1,27 @@
 import {GITA_CHAPTERS, GITA_SHLOKAS, type GitaShloka} from '../data/gitaData';
+import {
+  getDailyIslamicHikmat,
+  getDailySunnahGuidance,
+  type DailySunnahGuidance,
+  type IslamicHikmatQuote,
+} from '../data/islamicData';
 import {getDailySuvichar, type DailySuvichar} from '../data/suvicharData';
+import type {FaithMode} from './appPreferences';
 import {
   formatDateKey,
   getDailyRashifal,
   resolveInitialRashi,
   type DailyRashifal,
 } from './dailyRashifal';
+import {
+  calculateHijriDate,
+  calculateSalahTimings,
+  INDIA_CITIES,
+  loadHijriDayOffset,
+  loadSavedCityId,
+  type HijriDateInfo,
+  type SalahTimings,
+} from './hijri';
 import {
   calculateHindiPanchang,
   HINDI_MONTHS_GREGORIAN,
@@ -30,6 +46,7 @@ export interface DailyStreakState {
 }
 
 export interface DailyDigest {
+  faithMode: FaithMode;
   dateKey: string;
   greeting: string;
   dateLabelHi: string;
@@ -40,6 +57,10 @@ export interface DailyDigest {
   panchang: HindiPanchangInfo;
   gitaShloka: GitaShloka;
   gitaChapterTitle: string;
+  hijri: HijriDateInfo;
+  salah: SalahTimings;
+  hikmat: IslamicHikmatQuote;
+  sunnahGuidance: DailySunnahGuidance;
   activeTopics: DailyDigestTopic[];
 }
 
@@ -158,7 +179,8 @@ const getDailyGitaShloka = (date: Date): {shloka: GitaShloka; chapterTitle: stri
 
 export const buildDailyDigest = (
   date = new Date(),
-  prefs: DailyNotificationPrefs = loadDailyNotifPrefs()
+  prefs: DailyNotificationPrefs = loadDailyNotifPrefs(),
+  faithMode: FaithMode = 'hindu'
 ): DailyDigest => {
   const normalized = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const dateKey = formatDateKey(normalized);
@@ -168,6 +190,12 @@ export const buildDailyDigest = (
   const panchang = calculateHindiPanchang(normalized);
   const {shloka: gitaShloka, chapterTitle: gitaChapterTitle} =
     getDailyGitaShloka(normalized);
+  const city =
+    INDIA_CITIES.find((c) => c.id === loadSavedCityId()) ?? INDIA_CITIES[0];
+  const hijri = calculateHijriDate(normalized, loadHijriDayOffset());
+  const salah = calculateSalahTimings(normalized, city, true);
+  const hikmat = getDailyIslamicHikmat(normalized).quote;
+  const sunnahGuidance = getDailySunnahGuidance(normalized);
 
   const activeTopics: DailyDigestTopic[] = [];
   if (prefs.includeSuvichar) activeTopics.push('suvichar');
@@ -179,8 +207,10 @@ export const buildDailyDigest = (
   const dateLabelHi = `${normalized.getDate()} ${HINDI_MONTHS_GREGORIAN[normalized.getMonth()]} ${normalized.getFullYear()}`;
 
   return {
+    faithMode,
     dateKey,
-    greeting: getGreetingByHour(date.getHours()),
+    greeting:
+      faithMode === 'muslim' ? 'अस्सलामु अलैकुम' : getGreetingByHour(date.getHours()),
     dateLabelHi,
     suvichar: suvicharData.suvichar,
     suvicharTitle: suvicharData.weekdayMeta.title,
@@ -189,6 +219,10 @@ export const buildDailyDigest = (
     panchang,
     gitaShloka,
     gitaChapterTitle,
+    hijri,
+    salah,
+    hikmat,
+    sunnahGuidance,
     activeTopics,
   };
 };
@@ -247,6 +281,23 @@ export const buildCombinedNotificationContent = (
   digest: DailyDigest,
   prefs: DailyNotificationPrefs
 ): {title: string; body: string} => {
+  if (digest.faithMode === 'muslim') {
+    const parts: string[] = [];
+    if (prefs.includeSuvichar) {
+      parts.push(`“${digest.hikmat.thoughtHi}” (${digest.hikmat.sourceHi})`);
+    }
+    if (prefs.includePanchang) {
+      parts.push(`${digest.hijri.formattedHi} · फ़ज्र ${digest.salah.fajr}`);
+    }
+    if (prefs.includeRashifal && parts.length < 3) {
+      parts.push(`आज का सुन्नत अमल: ${digest.sunnahGuidance.sunnahDeedHi}`);
+    }
+    return {
+      title: `${digest.greeting} · Lanternleaf दैनिक अपडेट`,
+      body: parts.join('\n') || digest.hikmat.thoughtHi,
+    };
+  }
+
   const parts: string[] = [];
   if (prefs.includeSuvichar) {
     parts.push(`“${digest.suvichar.thought.slice(0, 82)}${digest.suvichar.thought.length > 82 ? '…' : ''}”`);

@@ -9,11 +9,14 @@ import {
   Square,
   Volume2,
 } from 'lucide-react';
+import {getDailyIslamicHikmat, ISLAMIC_ALLAH_LOGO_PATH} from '../data/islamicData';
 import {getDailySuvichar} from '../data/suvicharData';
+import type {FaithMode} from '../lib/appPreferences';
 import {HINDI_MONTHS_GREGORIAN} from '../lib/panchang';
 
 interface SuvicharBoardProps {
   selectedDate: Date;
+  faithMode?: FaithMode;
   onShiftDay: (deltaDays: number) => void;
   onResetToday: () => void;
 }
@@ -25,6 +28,7 @@ const isSameDay = (a: Date, b: Date): boolean =>
 
 export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
   selectedDate,
+  faithMode = 'hindu',
   onShiftDay,
   onResetToday,
 }) => {
@@ -37,13 +41,23 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
   }, []);
 
   const isToday = isSameDay(selectedDate, today);
+  const isMuslim = faithMode === 'muslim';
 
   const {suvichar, weekdayMeta, index, total} = useMemo(
     () => getDailySuvichar(selectedDate),
     [selectedDate]
   );
+  const hikmat = useMemo(() => getDailyIslamicHikmat(selectedDate), [selectedDate]);
 
   const dateLabel = `${selectedDate.getDate()} ${HINDI_MONTHS_GREGORIAN[selectedDate.getMonth()]} ${selectedDate.getFullYear()}`;
+  const boardTitle = isMuslim ? 'आज की इस्लामी हिकमत' : weekdayMeta.title;
+  const boardTheme = isMuslim ? hikmat.quote.theme : suvichar.theme;
+  const boardThought = isMuslim ? hikmat.quote.thoughtHi : suvichar.thought;
+  const boardSubline = isMuslim
+    ? `${hikmat.quote.sourceHi} — ${hikmat.quote.reflectionHi}`
+    : suvichar.subline;
+  const boardIndex = isMuslim ? hikmat.index : index;
+  const boardTotal = isMuslim ? hikmat.total : total;
 
   useEffect(() => {
     return () => {
@@ -51,9 +65,9 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
     };
   }, []);
 
-  const shareText = `${weekdayMeta.title} (${dateLabel})\n\n“${suvichar.thought}”${
-    suvichar.subline ? `\n\n${suvichar.subline}` : ''
-  }\n\n— Lanternleaf दैनिक सुविचार पट्ट`;
+  const shareText = `${boardTitle} (${dateLabel})\n\n“${boardThought}”${
+    boardSubline ? `\n\n${boardSubline}` : ''
+  }\n\n— Lanternleaf ${isMuslim ? 'इस्लामी हिकमत' : 'दैनिक सुविचार पट्ट'}`;
 
   const handleToggleSpeak = useCallback(() => {
     if (speaking) {
@@ -61,7 +75,7 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
       setSpeaking(false);
       return;
     }
-    const spoken = `${weekdayMeta.title}। ${suvichar.thought}। ${suvichar.subline ?? ''}`;
+    const spoken = `${boardTitle}। ${boardThought}। ${boardSubline ?? ''}`;
     setSpeaking(true);
     const started = speakText(spoken, {
       fallbackLang: 'hi-IN',
@@ -69,7 +83,7 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
       onError: () => setSpeaking(false),
     });
     if (!started) setSpeaking(false);
-  }, [speaking, suvichar.subline, suvichar.thought, weekdayMeta.title]);
+  }, [boardSubline, boardThought, boardTitle, speaking]);
 
   const handleCopy = useCallback(async () => {
     try {
@@ -84,36 +98,45 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
   const handleShare = useCallback(async () => {
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
-        await navigator.share({title: weekdayMeta.title, text: shareText});
+        await navigator.share({title: boardTitle, text: shareText});
         return;
       } catch {
         // Cancelled; fall back to copy
       }
     }
     await handleCopy();
-  }, [handleCopy, shareText, weekdayMeta.title]);
+  }, [boardTitle, handleCopy, shareText]);
 
   return (
     <section
-      aria-label="Daily Hindi Suvichar Board"
+      aria-label={isMuslim ? 'Daily Islamic Hikmat Board' : 'Daily Hindi Suvichar Board'}
       className="relative overflow-hidden rounded-3xl bg-[#163833] p-2 shadow-sm ring-1 ring-[#0F2824] dark:bg-[#132925] dark:ring-[#264741]"
     >
-      {/* Subtle traditional brass inner border frame (chalk-slate Suvichar board look) */}
+      {/* Subtle traditional brass inner border frame */}
       <div className="flex flex-col justify-between gap-5 rounded-[18px] border border-[#D4B574]/45 px-5 py-6 sm:px-8 sm:py-7">
         {/* Top Row: Board heading & date */}
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#D4B574]/25 pb-3">
-          <div>
-            <p className="text-xs font-semibold tracking-wider text-[#E8C97E]">
-              आज का सुविचार पट्ट · {weekdayMeta.title}
-            </p>
-            <p className="mt-0.5 text-[11px] text-[#C8D8D3]">
-              विषय: {suvichar.theme} · {weekdayMeta.focus}
-            </p>
+          <div className="flex items-center gap-2.5">
+            {isMuslim && (
+              <img
+                src={ISLAMIC_ALLAH_LOGO_PATH}
+                alt="Allah Emblem"
+                className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-[#E2B459]/70"
+              />
+            )}
+            <div>
+              <p className="text-xs font-semibold tracking-wider text-[#E8C97E]">
+                {isMuslim ? 'आज की इस्लामी हिकमत · क़ुरआन व हदीस' : `आज का सुविचार पट्ट · ${weekdayMeta.title}`}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#C8D8D3]">
+                {isMuslim ? `विषय: ${boardTheme}` : `विषय: ${boardTheme} · ${weekdayMeta.focus}`}
+              </p>
+            </div>
           </div>
           <div className="text-right">
             <p className="text-xs tabular-nums text-[#D8E5E1]">{dateLabel}</p>
             <p className="mt-0.5 text-[11px] tabular-nums text-[#C8D8D3]">
-              सुविचार {index + 1} / {total}
+              {isMuslim ? 'हिकमत' : 'सुविचार'} {boardIndex + 1} / {boardTotal}
             </p>
           </div>
         </div>
@@ -121,11 +144,11 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
         {/* Center Daily Quote */}
         <div className="space-y-2.5 py-1 text-center">
           <blockquote className="storybook-prose-hi mx-auto max-w-[46ch] font-display text-[clamp(1.2rem,2.3vw,1.65rem)] font-semibold leading-[1.55] text-[#FAF5E8]">
-            “{suvichar.thought}”
+            “{boardThought}”
           </blockquote>
-          {suvichar.subline && (
+          {boardSubline && (
             <p className="storybook-prose-hi mx-auto max-w-[54ch] text-xs leading-relaxed text-[#CFE0DA] sm:text-sm">
-              {suvichar.subline}
+              {boardSubline}
             </p>
           )}
         </div>

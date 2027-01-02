@@ -64,13 +64,22 @@ const BookmarksView = lazy(() =>
 const BhaktiView = lazy(() =>
   import('./components/BhaktiView').then((m) => ({default: m.BhaktiView}))
 );
+const IbadatView = lazy(() =>
+  import('./components/IbadatView').then((m) => ({default: m.IbadatView}))
+);
 import type {GreetingCardDraft} from './components/GreetingCardStudio';
 const GreetingCardStudio = lazy(() =>
   import('./components/GreetingCardStudio').then((m) => ({default: m.GreetingCardStudio}))
 );
+const IslamicCompanionView = lazy(() =>
+  import('./components/IslamicCompanionView').then((m) => ({
+    default: m.IslamicCompanionView,
+  }))
+);
 const JanamKundliView = lazy(() =>
   import('./components/JanamKundliView').then((m) => ({default: m.JanamKundliView}))
 );
+import {ISLAMIC_ALLAH_LOGO_PATH} from './data/islamicData';
 const JokesShayariView = lazy(() =>
   import('./components/JokesShayariView').then((m) => ({default: m.JokesShayariView}))
 );
@@ -135,6 +144,7 @@ export default function App() {
     return loaded;
   });
   const isDark = appPrefs.theme === 'midnight';
+  const isMuslim = appPrefs.faithMode === 'muslim';
   const [activeStory, setActiveStory] = useState<{story: Story; startPage: number} | null>(
     null
   );
@@ -172,11 +182,15 @@ export default function App() {
   useEffect(() => {
     const checkAndFire = () => {
       if (!shouldFireDailyReminderNow(notifPrefs)) return;
-      const digest = buildDailyDigest(new Date(), notifPrefs);
+      const digest = buildDailyDigest(new Date(), notifPrefs, appPrefs.faithMode);
       const {title, body} = buildCombinedNotificationContent(digest, notifPrefs);
       markReminderFiredToday();
       void sendSystemNotification(title, body, `lanternleaf-daily-${digest.dateKey}`);
-      setToast(`${digest.greeting}! आज का सुविचार व राशिफल तैयार है।`);
+      setToast(
+        appPrefs.faithMode === 'muslim'
+          ? `${digest.greeting}! आज की हिकमत व हिजरी अपडेट तैयार है।`
+          : `${digest.greeting}! आज का सुविचार व राशिफल तैयार है।`
+      );
       setUnreadNotifs(getUnreadDigestCount(notifPrefs));
     };
     const startTimer = window.setTimeout(checkAndFire, 1800);
@@ -193,7 +207,7 @@ export default function App() {
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [notifPrefs]);
+  }, [appPrefs.faithMode, notifPrefs]);
 
   // Sync global theme, font, font-scale, Tailwind dark class, and native Android status bar
   useEffect(() => {
@@ -209,10 +223,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const digest = buildDailyDigest(new Date(), notifPrefs);
+    const digest = buildDailyDigest(new Date(), notifPrefs, appPrefs.faithMode);
     const {title, body} = buildCombinedNotificationContent(digest, notifPrefs);
     void scheduleNativeDailyNotification(notifPrefs, title, body);
-  }, [notifPrefs]);
+  }, [appPrefs.faithMode, notifPrefs]);
 
   // Handle Android hardware back button (close open reader/modals or go back to Library)
   useEffect(() => {
@@ -265,6 +279,7 @@ export default function App() {
         '/src/assets/images/bhakti_surya_navagraha_1798325656673.jpg',
         '/src/assets/images/durga_saptashati_hero_1798326265247.jpg',
         '/src/assets/images/shri_ganesh_cover_1798491906748.jpg',
+        ISLAMIC_ALLAH_LOGO_PATH,
         '/assets/aistudio/WhatsApp_Image_2026-12-27_at_1.14.50_AM_f3d7fcaf.jpeg',
         ...[
           ...BUILT_IN_STORIES,
@@ -430,15 +445,23 @@ export default function App() {
     {id: NavTab; label: string; mobileLabel?: string; icon: React.ComponentType<{className?: string}>}
   > = {
     library: {id: 'library', label: 'Library', icon: BookOpen},
-    bhakti: {id: 'bhakti', label: 'Bhakti', icon: ScrollText},
-    kundli: {id: 'kundli', label: 'Kundli', icon: Sparkles},
+    bhakti: {
+      id: 'bhakti',
+      label: isMuslim ? 'Ibadat' : 'Bhakti',
+      icon: isMuslim ? BookOpen : ScrollText,
+    },
+    kundli: {
+      id: 'kundli',
+      label: isMuslim ? 'Hijri' : 'Kundli',
+      icon: isMuslim ? Moon : Sparkles,
+    },
     shayari: {id: 'shayari', label: 'Shayari', icon: Feather},
     create: {id: 'create', label: 'Create', icon: Plus},
     bookmarks: {id: 'bookmarks', label: 'Bookmarks', mobileLabel: 'Saved', icon: Bookmark},
   };
   const navItems = useMemo(
     () => appPrefs.navOrder.map((id) => navCatalog[id]).filter(Boolean),
-    [appPrefs.navOrder]
+    [appPrefs.navOrder, isMuslim]
   );
 
   return (
@@ -446,16 +469,23 @@ export default function App() {
       {/* Top Bar — strictly 3 zones on desktop, compact 48px on mobile */}
       <header className="pt-safe sticky top-0 z-30 border-b border-[var(--app-border)] bg-[var(--app-bg)]/92 backdrop-blur-md">
         <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-8 px-4 sm:h-16 sm:px-6 lg:px-8">
-          {/* Zone 1: Single-line brand wordmark */}
+          {/* Zone 1: Single-line brand wordmark (+ Allah crescent emblem in Muslim mode) */}
           <button
             type="button"
             onClick={() => {
               setEditingStory(null);
               setActiveTab('library');
             }}
-            className="font-display text-xl font-semibold tracking-tight text-[#17211F] whitespace-nowrap shrink-0 cursor-pointer sm:text-2xl dark:text-[#F0ECE2]"
+            className="inline-flex items-center gap-2 font-display text-xl font-semibold tracking-tight text-[#17211F] whitespace-nowrap shrink-0 cursor-pointer sm:text-2xl dark:text-[#F0ECE2]"
           >
-            Lanternleaf
+            {isMuslim && (
+              <img
+                src={ISLAMIC_ALLAH_LOGO_PATH}
+                alt="Allah Emblem"
+                className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-[#E2B459]/75 sm:h-8 sm:w-8"
+              />
+            )}
+            <span>Lanternleaf</span>
           </button>
 
           {/* Zone 2: Desktop concise single-line nav links */}
@@ -495,7 +525,11 @@ export default function App() {
               onClick={() => handleOpenNotifSheet('feed')}
               className="relative flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--app-muted)] transition-transform active:scale-95 hover:bg-black/5 hover:text-[var(--app-ink)] dark:hover:bg-white/10 cursor-pointer"
               aria-label="दैनिक अपडेट और नोटिफ़िकेशन"
-              title="दैनिक सुविचार, राशिफल और रिमाइंडर"
+              title={
+                isMuslim
+                  ? 'दैनिक हिकमत, हिजरी व नमाज़ रिमाइंडर'
+                  : 'दैनिक सुविचार, राशिफल और रिमाइंडर'
+              }
             >
               <Bell className="h-5 w-5" />
               {unreadNotifs > 0 && (
@@ -551,6 +585,7 @@ export default function App() {
             stories={allStories}
             progressMap={progressMap}
             bookmarkedIds={bookmarkedIds}
+            faithMode={appPrefs.faithMode}
             homeSectionOrder={appPrefs.homeSectionOrder}
             hiddenHomeSections={appPrefs.hiddenHomeSections}
             onOpenStory={handleOpenStory}
@@ -578,35 +613,55 @@ export default function App() {
             </div>
           }
         >
-        {activeTab === 'bhakti' && (
-          <BhaktiView
-            onCreateGitaCard={(payload) => {
-              const gitaBgs = [
-                'img-gita-sunrise',
-                'img-gita-lotus',
-                'img-chariot-sun',
-                'img-peacock-royal',
-                'img-temple-diya',
-                'img-misty-peaks',
-              ];
-              setCardDraft({
-                id: payload.id,
-                source: 'gita',
-                title: `श्रीमद्भगवद्गीता · ${payload.chapter}.${payload.verse}`,
-                message: `${payload.sanskrit}\n\n${payload.bhavarth}`,
-                footerTag: `अध्याय ${payload.chapter}: ${payload.chapterTitle}`,
-                bgId: gitaBgs[(Math.max(1, payload.chapter) - 1) % gitaBgs.length],
-              });
-              setEditingStory(null);
-              setCreateMode('card');
-              setActiveTab('create');
-            }}
-          />
-        )}
+        {activeTab === 'bhakti' &&
+          (isMuslim ? (
+            <IbadatView
+              onCreateIslamicCard={(payload) => {
+                setCardDraft({
+                  id: payload.id,
+                  source: 'shayari',
+                  title: payload.title,
+                  message: payload.message,
+                  footerTag: payload.footerTag,
+                  bgId: 'grad-indigo-night',
+                });
+                setEditingStory(null);
+                setCreateMode('card');
+                setActiveTab('create');
+              }}
+            />
+          ) : (
+            <BhaktiView
+              onCreateGitaCard={(payload) => {
+                const gitaBgs = [
+                  'img-gita-sunrise',
+                  'img-gita-lotus',
+                  'img-chariot-sun',
+                  'img-peacock-royal',
+                  'img-temple-diya',
+                  'img-misty-peaks',
+                ];
+                setCardDraft({
+                  id: payload.id,
+                  source: 'gita',
+                  title: `श्रीमद्भगवद्गीता · ${payload.chapter}.${payload.verse}`,
+                  message: `${payload.sanskrit}\n\n${payload.bhavarth}`,
+                  footerTag: `अध्याय ${payload.chapter}: ${payload.chapterTitle}`,
+                  bgId: gitaBgs[(Math.max(1, payload.chapter) - 1) % gitaBgs.length],
+                });
+                setEditingStory(null);
+                setCreateMode('card');
+                setActiveTab('create');
+              }}
+            />
+          ))}
 
-        {activeTab === 'kundli' && (
-          <JanamKundliView onOpenBhakti={() => setActiveTab('bhakti')} />
-        )}
+        {activeTab === 'kundli' &&
+          (isMuslim ? (
+            <IslamicCompanionView onOpenIbadat={() => setActiveTab('bhakti')} />
+          ) : (
+            <JanamKundliView onOpenBhakti={() => setActiveTab('bhakti')} />
+          ))}
 
         {activeTab === 'shayari' && (
           <JokesShayariView
@@ -673,7 +728,7 @@ export default function App() {
             )}
 
             {createMode === 'card' && !editingStory ? (
-              <GreetingCardStudio initialDraft={cardDraft} />
+              <GreetingCardStudio initialDraft={cardDraft} faithMode={appPrefs.faithMode} />
             ) : (
               <StoryCreator
                 initialStory={editingStory}
@@ -831,12 +886,13 @@ export default function App() {
             open={showNotifSheet}
             prefs={notifPrefs}
             streak={dailyStreak}
+            faithMode={appPrefs.faithMode}
             initialTab={notifInitialTab}
             onChangePrefs={handleChangeNotifPrefs}
             onClose={() => setShowNotifSheet(false)}
             onOpenRashifal={() => {
-              setActiveTab('library');
-              setOpenRashifalSignal((n) => n + 1);
+              setActiveTab(isMuslim ? 'kundli' : 'library');
+              if (!isMuslim) setOpenRashifalSignal((n) => n + 1);
             }}
             onOpenKundli={() => setActiveTab('kundli')}
             onOpenBhakti={() => setActiveTab('bhakti')}

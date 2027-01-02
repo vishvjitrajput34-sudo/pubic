@@ -30,6 +30,7 @@ import {
 import {GITA_CHAPTERS, GITA_SHLOKAS} from '../data/gitaData';
 import {INITIAL_JOKES, JOKE_CATEGORIES} from '../data/jokesData';
 import {INITIAL_SHAYARI, SHAYARI_CATEGORIES} from '../data/shayariData';
+import type {FaithMode} from '../lib/appPreferences';
 import {compressImageFile} from '../lib/storage';
 
 export type CardTemplateSource = 'greeting' | 'shayari' | 'jokes' | 'gita';
@@ -159,9 +160,14 @@ const loadHtmlImage = (src: string): Promise<HTMLImageElement> =>
 
 interface GreetingCardStudioProps {
   initialDraft?: GreetingCardDraft | null;
+  faithMode?: FaithMode;
 }
 
-export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDraft}) => {
+export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({
+  initialDraft,
+  faithMode = 'hindu',
+}) => {
+  const isMuslim = faithMode === 'muslim';
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgFileRef = useRef<HTMLInputElement | null>(null);
   const avatarFileRef = useRef<HTMLInputElement | null>(null);
@@ -705,9 +711,9 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
   const activeTemplatePool = useMemo(() => {
     if (templateSource === 'shayari') return shayariAsTemplates;
     if (templateSource === 'jokes') return jokesAsTemplates;
-    if (templateSource === 'gita') return gitaAsTemplates;
+    if (templateSource === 'gita' && !isMuslim) return gitaAsTemplates;
     return GREETING_TEMPLATES;
-  }, [templateSource, shayariAsTemplates, jokesAsTemplates, gitaAsTemplates]);
+  }, [templateSource, shayariAsTemplates, jokesAsTemplates, gitaAsTemplates, isMuslim]);
 
   const activeCategoryChips = useMemo(() => {
     if (templateSource === 'shayari') {
@@ -1123,15 +1129,29 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
             {/* === TAB 1: 15,600+ TEMPLATES (GREETINGS + SHAYARI + JOKES + GITA) === */}
             {studioTab === 'templates' && (
               <div className="space-y-4">
-                {/* 4-Way Source Switcher */}
-                <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-bg)]/80 p-1 sm:grid-cols-4">
+                {/* Source Switcher */}
+                <div
+                  className={`grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-bg)]/80 p-1 ${
+                    isMuslim ? 'sm:grid-cols-3' : 'sm:grid-cols-4'
+                  }`}
+                >
                   {(
-                    [
-                      {id: 'greeting', label: 'शुभकामनाएँ', count: TOTAL_GREETING_TEMPLATES},
-                      {id: 'shayari', label: 'शायरी', count: INITIAL_SHAYARI.length},
-                      {id: 'jokes', label: 'चुटकुले', count: INITIAL_JOKES.length},
-                      {id: 'gita', label: 'गीता श्लोक', count: GITA_SHLOKAS.length},
-                    ] as const
+                    (isMuslim
+                      ? [
+                          {id: 'greeting', label: 'शुभकामनाएँ', count: TOTAL_GREETING_TEMPLATES},
+                          {id: 'shayari', label: 'शायरी', count: INITIAL_SHAYARI.length},
+                          {id: 'jokes', label: 'चुटकुले', count: INITIAL_JOKES.length},
+                        ]
+                      : [
+                          {id: 'greeting', label: 'शुभकामनाएँ', count: TOTAL_GREETING_TEMPLATES},
+                          {id: 'shayari', label: 'शायरी', count: INITIAL_SHAYARI.length},
+                          {id: 'jokes', label: 'चुटकुले', count: INITIAL_JOKES.length},
+                          {id: 'gita', label: 'गीता श्लोक', count: GITA_SHLOKAS.length},
+                        ]) as ReadonlyArray<{
+                      id: CardTemplateSource;
+                      label: string;
+                      count: number;
+                    }>
                   ).map((src) => {
                     const active = templateSource === src.id;
                     return (
@@ -1176,7 +1196,9 @@ export const GreetingCardStudio: React.FC<GreetingCardStudioProps> = ({initialDr
                           ? 'मोहब्बत, ज़िंदगी, दोस्ती, कवि का नाम या #120 खोजें...'
                           : templateSource === 'jokes'
                             ? 'स्कूल, दोस्ती, पति-पत्नी, डॉक्टर, पप्पू या #120 खोजें...'
-                            : 'रामनवमी, नया साल, दीपावली, शायरी, सुप्रभात या #120 खोजें...'
+                            : isMuslim
+                              ? 'ईद मुबारक, जुमा, नया साल, शायरी या #120 खोजें...'
+                              : 'रामनवमी, नया साल, दीपावली, शायरी, सुप्रभात या #120 खोजें...'
                     }
                     className="min-h-[44px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-bg)] pl-10 pr-4 text-sm text-[var(--app-ink)] placeholder:text-[var(--app-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                   />

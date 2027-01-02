@@ -32,12 +32,15 @@ import {
   sendNativeTestNotification,
 } from '../lib/nativeBridge';
 import {subscribeOneSignalPush} from '../lib/onesignal';
+import type {FaithMode} from '../lib/appPreferences';
+import {ISLAMIC_ALLAH_LOGO_PATH} from '../data/islamicData';
 import {PWAInstallButton} from './PWAInstallButton';
 
 interface DailyNotificationSheetProps {
   open: boolean;
   prefs: DailyNotificationPrefs;
   streak: DailyStreakState;
+  faithMode?: FaithMode;
   initialTab?: 'feed' | 'settings';
   onChangePrefs: (next: DailyNotificationPrefs) => void;
   onClose: () => void;
@@ -52,6 +55,7 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
   open,
   prefs,
   streak,
+  faithMode = 'hindu',
   initialTab = 'feed',
   onChangePrefs,
   onClose,
@@ -59,12 +63,13 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
   onOpenKundli,
   onOpenBhakti,
 }) => {
+  const isMuslim = faithMode === 'muslim';
   const [tab, setTab] = useState<'feed' | 'settings'>(initialTab);
   const [permission, setPermission] = useState(getNotificationPermissionStatus);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [speakingSuvichar, setSpeakingSuvichar] = useState(false);
 
-  const digest = useMemo(() => buildDailyDigest(new Date(), prefs), [open, prefs]);
+  const digest = useMemo(() => buildDailyDigest(new Date(), prefs, faithMode), [faithMode, open, prefs]);
 
   useEffect(() => {
     if (open) {
@@ -98,7 +103,9 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
       setSpeakingSuvichar(false);
       return;
     }
-    const spoken = `${digest.greeting}। आज का सुविचार। ${digest.suvichar.thought}। आज का राशिफल, ${digest.rashifal.rashiNameHi}: ${digest.rashifal.moodTitle}। शुभ रंग: ${digest.rashifal.dressAdvice.primaryColorName}।`;
+    const spoken = isMuslim
+      ? `${digest.greeting}। आज की हिकमत। ${digest.hikmat.thoughtHi}। ${digest.hikmat.sourceHi}। आज का सुन्नत अमल: ${digest.sunnahGuidance.sunnahDeedHi}`
+      : `${digest.greeting}। आज का सुविचार। ${digest.suvichar.thought}। आज का राशिफल, ${digest.rashifal.rashiNameHi}: ${digest.rashifal.moodTitle}। शुभ रंग: ${digest.rashifal.dressAdvice.primaryColorName}।`;
     setSpeakingSuvichar(true);
     const started = speakText(spoken, {
       fallbackLang: 'hi-IN',
@@ -106,10 +113,12 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
       onError: () => setSpeakingSuvichar(false),
     });
     if (!started) setSpeakingSuvichar(false);
-  }, [digest, speakingSuvichar]);
+  }, [digest, isMuslim, speakingSuvichar]);
 
   const handleShareSuvichar = useCallback(async () => {
-    const text = `${digest.greeting} (${digest.dateLabelHi})\n\nआज का सुविचार:\n“${digest.suvichar.thought}”\n\n${digest.rashifal.rashiSymbol} ${digest.rashifal.rashiNameHi}: ${digest.rashifal.moodTitle}\nशुभ रंग: ${digest.rashifal.dressAdvice.primaryColorName}\n\n— Lanternleaf`;
+    const text = isMuslim
+      ? `${digest.greeting} (${digest.hijri.formattedHi})\n\nआज की हिकमत:\n“${digest.hikmat.thoughtHi}”\n— ${digest.hikmat.sourceHi}\n\nआज का सुन्नत अमल: ${digest.sunnahGuidance.sunnahDeedHi}\n\n— Lanternleaf`
+      : `${digest.greeting} (${digest.dateLabelHi})\n\nआज का सुविचार:\n“${digest.suvichar.thought}”\n\n${digest.rashifal.rashiSymbol} ${digest.rashifal.rashiNameHi}: ${digest.rashifal.moodTitle}\nशुभ रंग: ${digest.rashifal.dressAdvice.primaryColorName}\n\n— Lanternleaf`;
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({title: 'Lanternleaf दैनिक अपडेट', text});
@@ -124,7 +133,7 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
     } catch {
       // Ignore
     }
-  }, [digest, showTempMsg]);
+  }, [digest, isMuslim, showTempMsg]);
 
   const handleRequestPermission = async () => {
     if (isNativePlatform()) {
@@ -216,26 +225,41 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
         <header className="relative bg-[#1A4A43] px-5 pb-4 pt-5 text-[#F6F4EF] dark:bg-[#163833]">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25 sm:hidden" />
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-[#E8C97E]">
-                {digest.dateLabelHi} · {digest.panchang.tithi}
-              </p>
-              <h2 className="font-display mt-0.5 text-2xl font-semibold leading-tight">
-                {digest.greeting}!
-              </h2>
-              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#DCE8E4]">
-                <span className="inline-flex items-center gap-1 tabular-nums">
-                  <Flame className="h-3.5 w-3.5 text-[#F5A623]" />
-                  {streak.count} दिन लगातार
-                </span>
-                <span className="text-white/30">·</span>
-                <span className="inline-flex items-center gap-1">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full ring-1 ring-white/50"
-                    style={{backgroundColor: digest.rashifal.dressAdvice.primaryHex}}
-                  />
-                  शुभ रंग: {digest.rashifal.dressAdvice.primaryColorName}
-                </span>
+            <div className="flex min-w-0 items-start gap-3">
+              {isMuslim && (
+                <img
+                  src={ISLAMIC_ALLAH_LOGO_PATH}
+                  alt="Allah Emblem"
+                  className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-[#E2B459]/75"
+                />
+              )}
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-[#E8C97E]">
+                  {isMuslim
+                    ? `${digest.hijri.formattedHi} · ${digest.dateLabelHi}`
+                    : `${digest.dateLabelHi} · ${digest.panchang.tithi}`}
+                </p>
+                <h2 className="font-display mt-0.5 text-2xl font-semibold leading-tight">
+                  {digest.greeting}!
+                </h2>
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#DCE8E4]">
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <Flame className="h-3.5 w-3.5 text-[#F5A623]" />
+                    {streak.count} दिन लगातार
+                  </span>
+                  <span className="text-white/30">·</span>
+                  {isMuslim ? (
+                    <span>फ़ज्र: {digest.salah.fajr}</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full ring-1 ring-white/50"
+                        style={{backgroundColor: digest.rashifal.dressAdvice.primaryHex}}
+                      />
+                      शुभ रंग: {digest.rashifal.dressAdvice.primaryColorName}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
             <button
@@ -291,6 +315,115 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
           )}
 
           {tab === 'feed' ? (
+            isMuslim ? (
+              <>
+                {/* Muslim Mode: 1. Today's Hikmat */}
+                <article className="rounded-2xl border border-[#E5DEC9] bg-[#FFFDF8] p-4 shadow-xs dark:border-[#26332F] dark:bg-[#182220]">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#1A4A43] dark:text-[#E2B459]">
+                      <Quote className="h-4 w-4" />
+                      <span>आज की हिकमत · {digest.hikmat.theme}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={handleToggleSpeak}
+                        aria-label={speakingSuvichar ? 'आवाज़ रोकें' : 'सुनें'}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#55635F] hover:bg-black/5 cursor-pointer dark:text-[#A9B8B2] dark:hover:bg-white/10"
+                      >
+                        {speakingSuvichar ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-4 w-4" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleShareSuvichar()}
+                        aria-label="शेयर करें"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#55635F] hover:bg-black/5 cursor-pointer dark:text-[#A9B8B2] dark:hover:bg-white/10"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <p className="font-display mt-2.5 text-base font-medium leading-relaxed text-[#17211F] dark:text-[#F0ECE2]">
+                    “{digest.hikmat.thoughtHi}”
+                  </p>
+                  <p className="mt-1.5 text-xs text-[#55635F] dark:text-[#A5B4AE]">
+                    {digest.hikmat.sourceHi} — {digest.hikmat.reflectionHi}
+                  </p>
+                </article>
+
+                {/* Muslim Mode: 2. Daily Sunnah Guidance */}
+                <article className="rounded-2xl border border-[#C5DCD7] bg-[#F1F7F5] p-4 shadow-xs dark:border-[#2C4742] dark:bg-[#182724]">
+                  <p className="text-xs font-semibold text-[#1A4A43] dark:text-[#86C5BA]">
+                    {digest.sunnahGuidance.titleHi}
+                  </p>
+                  <p className="mt-1.5 text-sm font-medium text-[#17211F] dark:text-[#F0ECE2]">
+                    {digest.sunnahGuidance.sunnahDeedHi}
+                  </p>
+                  <p className="mt-1 text-xs text-[#4B5955] dark:text-[#B8C4BF]">
+                    ज़िक्र: {digest.sunnahGuidance.dhikrHi} ({digest.sunnahGuidance.dhikrCount})
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenKundli();
+                      }}
+                      className="min-h-[34px] rounded-xl bg-[#1A4A43] px-3 text-xs font-semibold text-white cursor-pointer dark:bg-[#E2B459] dark:text-[#101615]"
+                    >
+                      हिजरी व तस्बीह खोलें
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenBhakti();
+                      }}
+                      className="min-h-[34px] rounded-xl border border-[#1A4A43]/25 bg-white px-3 text-xs font-semibold text-[#1A4A43] cursor-pointer dark:border-[#3A524C] dark:bg-[#1E2E29] dark:text-[#E2B459]"
+                    >
+                      क़ुरआन व हदीस खोलें
+                    </button>
+                  </div>
+                </article>
+
+                {/* Muslim Mode: 3. Hijri & Salah Timings */}
+                <article className="rounded-2xl border border-[#E5DEC9] bg-[#FFFDF8] p-4 shadow-xs dark:border-[#26332F] dark:bg-[#182220]">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#1A4A43] dark:text-[#E2B459]">
+                    <Calendar className="h-4 w-4" />
+                    <span>{digest.hijri.moonEmoji} {digest.hijri.formattedHi} · नमाज़ के वक़्त</span>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
+                    <div className="rounded-xl bg-[#F5F1E7] px-2 py-2 dark:bg-[#1E2A26]">
+                      <p className="text-[10px] text-[#66736E] dark:text-[#9AA9A3]">फ़ज्र</p>
+                      <p className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">{digest.salah.fajr}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#F5F1E7] px-2 py-2 dark:bg-[#1E2A26]">
+                      <p className="text-[10px] text-[#66736E] dark:text-[#9AA9A3]">ज़ुहर</p>
+                      <p className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">{digest.salah.dhuhr}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#F5F1E7] px-2 py-2 dark:bg-[#1E2A26]">
+                      <p className="text-[10px] text-[#66736E] dark:text-[#9AA9A3]">असर</p>
+                      <p className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">{digest.salah.asr}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#F5F1E7] px-2 py-2 dark:bg-[#1E2A26]">
+                      <p className="text-[10px] text-[#66736E] dark:text-[#9AA9A3]">मग़रिब</p>
+                      <p className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">{digest.salah.maghrib}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#F5F1E7] px-2 py-2 dark:bg-[#1E2A26]">
+                      <p className="text-[10px] text-[#66736E] dark:text-[#9AA9A3]">इशा</p>
+                      <p className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">{digest.salah.isha}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#F5F1E7] px-2 py-2 dark:bg-[#1E2A26]">
+                      <p className="text-[10px] text-[#66736E] dark:text-[#9AA9A3]">तहज्जुद</p>
+                      <p className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">{digest.salah.tahajjudHint}</p>
+                    </div>
+                  </div>
+                </article>
+                <div className="pt-1">
+                  <PWAInstallButton variant="subtle" showFallbackHint={false} />
+                </div>
+              </>
+            ) : (
             <>
               {/* 1. Today's Suvichar */}
               <article className="rounded-2xl border border-[#E5DEC9] bg-[#FFFDF8] p-4 shadow-xs dark:border-[#26332F] dark:bg-[#182220]">
@@ -449,6 +582,7 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
                 <PWAInstallButton variant="subtle" showFallbackHint={false} />
               </div>
             </>
+            )
           ) : (
             <div className="space-y-4">
               {/* System Notification Permission Card */}
@@ -464,7 +598,9 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
                       <span>{permLabel}</span>
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-[#55635F] dark:text-[#A5B4AE]">
-                      हर सुबह चुने हुए समय पर सुविचार, राशिफल, शुभ रंग और पंचांग की सूचना पाएँ।
+                      {isMuslim
+                        ? 'हर सुबह चुने हुए समय पर हिकमत, हिजरी तारीख़ और नमाज़ के वक़्त की सूचना पाएँ।'
+                        : 'हर सुबह चुने हुए समय पर सुविचार, राशिफल, शुभ रंग और पंचांग की सूचना पाएँ।'}
                     </p>
                   </div>
                 </div>
@@ -535,28 +671,51 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
                 </p>
                 <div className="mt-3 divide-y divide-[#EAE2D2] dark:divide-[#26332F]">
                   {(
-                    [
-                      {
-                        key: 'includeSuvichar',
-                        label: 'आज का सुविचार',
-                        desc: 'प्रेरणादायक दैनिक विचार और सीख',
-                      },
-                      {
-                        key: 'includeRashifal',
-                        label: 'आज का राशिफल व शुभ रंग',
-                        desc: 'आपकी जन्म राशि के अनुसार दैनिक मार्गदर्शन',
-                      },
-                      {
-                        key: 'includePanchang',
-                        label: 'पंचांग व त्योहार',
-                        desc: 'तिथि, नक्षत्र, राहुकाल और व्रत सूचना',
-                      },
-                      {
-                        key: 'includeGita',
-                        label: 'गीता श्लोक',
-                        desc: 'श्रीमद्भगवद्गीता से प्रतिदिन एक दिव्य सूत्र',
-                      },
-                    ] as const
+                    isMuslim
+                      ? ([
+                          {
+                            key: 'includeSuvichar',
+                            label: 'आज की हिकमत',
+                            desc: 'क़ुरआन व हदीस से रोज़ाना एक रोशन पैग़ाम',
+                          },
+                          {
+                            key: 'includeRashifal',
+                            label: 'आज की सुन्नत रहनुमाई',
+                            desc: 'रोज़ का नेक अमल व ज़िक्र सुझाव',
+                          },
+                          {
+                            key: 'includePanchang',
+                            label: 'हिजरी तारीख़ व नमाज़ वक़्त',
+                            desc: 'हिजरी कैलेंडर व पाँचों वक़्त की नमाज़',
+                          },
+                          {
+                            key: 'includeGita',
+                            label: 'क़ुरआन व हदीस याददिहानी',
+                            desc: 'तिलावत व दुआ के लिए दैनिक रिमाइंडर',
+                          },
+                        ] as const)
+                      : ([
+                          {
+                            key: 'includeSuvichar',
+                            label: 'आज का सुविचार',
+                            desc: 'प्रेरणादायक दैनिक विचार और सीख',
+                          },
+                          {
+                            key: 'includeRashifal',
+                            label: 'आज का राशिफल व शुभ रंग',
+                            desc: 'आपकी जन्म राशि के अनुसार दैनिक मार्गदर्शन',
+                          },
+                          {
+                            key: 'includePanchang',
+                            label: 'पंचांग व त्योहार',
+                            desc: 'तिथि, नक्षत्र, राहुकाल और व्रत सूचना',
+                          },
+                          {
+                            key: 'includeGita',
+                            label: 'गीता श्लोक',
+                            desc: 'श्रीमद्भगवद्गीता से प्रतिदिन एक दिव्य सूत्र',
+                          },
+                        ] as const)
                   ).map((item) => {
                     const checked = prefs[item.key];
                     return (

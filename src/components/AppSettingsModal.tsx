@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import {AboutDeveloperCard} from './AboutDeveloper';
+import {ISLAMIC_ALLAH_LOGO_PATH} from '../data/islamicData';
 import {
   type AppPreferences,
   DEFAULT_APP_PREFERENCES,
@@ -231,6 +232,55 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
           </button>
         </div>
 
+        {/* Faith / Content Mode Switcher — Hindu (Default) | Muslim */}
+        <div className="border-b border-[var(--app-border)] bg-black/[0.025] px-5 py-3 sm:px-6 dark:bg-white/[0.03]">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div>
+              <p className="text-xs font-bold text-[var(--app-ink)]">
+                धर्म व सामग्री मोड (Hindu / Muslim)
+              </p>
+              <p className="text-[11px] text-[var(--app-muted)]">
+                {prefs.faithMode === 'muslim'
+                  ? 'क़ुरआन, हदीस, तौरत-ज़बूर-इंजील व हिजरी कैलेंडर सक्रिय'
+                  : 'डिफ़ॉल्ट: गीता, चालीसा, पुराण, कुंडली व हिंदी पंचांग'}
+              </p>
+            </div>
+            <div
+              role="group"
+              aria-label="Select Hindu or Muslim mode"
+              className="inline-flex items-center gap-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-1"
+            >
+              <button
+                type="button"
+                onClick={() => onChangePrefs({...prefs, faithMode: 'hindu'})}
+                className={`min-h-[38px] rounded-lg px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  prefs.faithMode === 'hindu'
+                    ? 'bg-[#9A4212] text-white shadow-xs'
+                    : 'text-[var(--app-muted)] hover:bg-black/5 dark:hover:bg-white/10'
+                }`}
+              >
+                हिंदू (Default)
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangePrefs({...prefs, faithMode: 'muslim'})}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  prefs.faithMode === 'muslim'
+                    ? 'bg-[#1A4A43] text-[#F6F4EF] shadow-xs dark:bg-[#E2B459] dark:text-[#101615]'
+                    : 'text-[var(--app-muted)] hover:bg-black/5 dark:hover:bg-white/10'
+                }`}
+              >
+                <img
+                  src={ISLAMIC_ALLAH_LOGO_PATH}
+                  alt=""
+                  className="h-4 w-4 rounded-full object-cover"
+                />
+                <span>मुस्लिम</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* Settings Tab Bar */}
         <div className="grid grid-cols-3 gap-1 border-b border-[var(--app-border)] bg-black/[0.02] p-2 sm:grid-cols-6 sm:px-6 dark:bg-white/[0.03]">
           {(
@@ -282,7 +332,14 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 </p>
                 <div className="mt-3 divide-y divide-[var(--app-border)] rounded-2xl border border-[var(--app-border)]">
                   {prefs.homeSectionOrder.map((secId, idx) => {
-                    const meta = HOME_SECTION_LABELS[secId];
+                    const baseMeta = HOME_SECTION_LABELS[secId];
+                    const meta =
+                      prefs.faithMode === 'muslim' && secId === 'panchang'
+                        ? {
+                            title: 'हिजरी कैलेंडर, नमाज़ व हिकमत',
+                            desc: 'शीर्ष पर लाइव घड़ी, हिजरी कैलेंडर, नमाज़ वक़्त व हिकमत बोर्ड',
+                          }
+                        : baseMeta;
                     const hidden = prefs.hiddenHomeSections.includes(secId);
                     const onlyOneVisible =
                       !hidden &&
@@ -354,13 +411,20 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                   ऊपर व मोबाइल के निचले बार के टैब अपनी ज़रूरत के अनुसार बाएँ/दाएँ क्रम में लगाएँ।
                 </p>
                 <div className="mt-3 divide-y divide-[var(--app-border)] rounded-2xl border border-[var(--app-border)]">
-                  {prefs.navOrder.map((tabId, idx) => (
+                  {prefs.navOrder.map((tabId, idx) => {
+                    const tabLabel =
+                      prefs.faithMode === 'muslim' && tabId === 'bhakti'
+                        ? 'Ibadat (क़ुरआन / हदीस / तौरत-ज़बूर-इंजील)'
+                        : prefs.faithMode === 'muslim' && tabId === 'kundli'
+                          ? 'Hijri (कैलेंडर / नमाज़ / तस्बीह)'
+                          : NAV_TAB_LABELS[tabId];
+                    return (
                     <div
                       key={tabId}
                       className="flex items-center justify-between gap-3 px-3.5 py-2.5"
                     >
                       <span className="text-sm font-medium">
-                        {idx + 1}. {NAV_TAB_LABELS[tabId]}
+                        {idx + 1}. {tabLabel}
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
                         <button
@@ -393,7 +457,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                         </button>
                       </div>
                     </div>
-                  ))}
+                  );})}
                 </div>
               </div>
             </div>
@@ -504,7 +568,9 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
               <div>
                 <h3 className="text-sm font-bold">Speak बटन की भाषा व आवाज़ (Sound & Voice)</h3>
                 <p className="mt-0.5 text-xs text-[var(--app-muted)]">
-                  यह सेटिंग कहानी, सुविचार, गीता, दुर्गा सप्तशती, चालीसा, ग्रंथ और शायरी के सभी Speak बटन पर लागू होगी।
+                  {prefs.faithMode === 'muslim'
+                    ? 'यह सेटिंग क़ुरआन, हदीस, तौरत-ज़बूर-इंजील, हिकमत, दुआ और कहानी के सभी Speak बटन पर लागू होगी।'
+                    : 'यह सेटिंग कहानी, सुविचार, गीता, दुर्गा सप्तशती, चालीसा, ग्रंथ और शायरी के सभी Speak बटन पर लागू होगी।'}
                 </p>
               </div>
 

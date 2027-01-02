@@ -5,6 +5,7 @@ export type AppFont = 'literary' | 'noto-serif' | 'noto-sans' | 'classic' | 'mon
 export type AppFontScale = 'sm' | 'md' | 'lg' | 'xl';
 export type HomeSectionId = 'panchang' | 'featured' | 'bookshelf';
 export type SpeechLangOption = 'hi-IN' | 'en-IN' | 'en-US' | 'sa-IN' | 'auto';
+export type FaithMode = 'hindu' | 'muslim';
 
 export interface SpeechPreferences {
   lang: SpeechLangOption;
@@ -14,6 +15,7 @@ export interface SpeechPreferences {
 }
 
 export interface AppPreferences {
+  faithMode: FaithMode;
   theme: AppTheme;
   font: AppFont;
   fontScale: AppFontScale;
@@ -34,6 +36,7 @@ export const DEFAULT_NAV_ORDER: NavTab[] = [
 ];
 
 export const DEFAULT_APP_PREFERENCES: AppPreferences = {
+  faithMode: 'hindu',
   theme: 'heritage',
   font: 'literary',
   fontScale: 'md',
@@ -72,6 +75,8 @@ export const loadAppPreferences = (): AppPreferences => {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_APP_PREFERENCES;
     const parsed = JSON.parse(raw) as Partial<AppPreferences>;
+
+    const faithMode: FaithMode = parsed.faithMode === 'muslim' ? 'muslim' : 'hindu';
 
     const theme: AppTheme = ['heritage', 'midnight', 'saffron', 'forest', 'sepia'].includes(
       String(parsed.theme)
@@ -115,6 +120,7 @@ export const loadAppPreferences = (): AppPreferences => {
         : DEFAULT_APP_PREFERENCES.speech.pitch;
 
     return {
+      faithMode,
       theme,
       font,
       fontScale,

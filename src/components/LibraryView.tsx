@@ -9,11 +9,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type {HomeSectionId} from '../lib/appPreferences';
+import type {FaithMode, HomeSectionId} from '../lib/appPreferences';
 import type {ReadingProgress, Story, StoryCategory} from '../types';
 import {ADSENSE_SLOTS} from '../lib/adsense';
 import {AdUnit} from './AdUnit';
 import {LibraryRashifalTrigger, RashifalModal} from './DailyRashifalPanel';
+import {HijriCalendarPanel} from './HijriCalendarPanel';
 import {IllustratedScene} from './IllustratedScene';
 import {PanchangWatchCorner} from './PanchangWatchCorner';
 import {PWAInstallButton} from './PWAInstallButton';
@@ -23,6 +24,7 @@ interface LibraryViewProps {
   stories: Story[];
   progressMap: Record<string, ReadingProgress>;
   bookmarkedIds: string[];
+  faithMode?: FaithMode;
   homeSectionOrder?: HomeSectionId[];
   hiddenHomeSections?: HomeSectionId[];
   onOpenStory: (story: Story, startPage?: number) => void;
@@ -66,6 +68,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   stories,
   progressMap,
   bookmarkedIds,
+  faithMode = 'hindu',
   homeSectionOrder = ['panchang', 'featured', 'bookshelf'],
   hiddenHomeSections = [],
   onOpenStory,
@@ -76,6 +79,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onOpenKundli,
   openRashifalSignal = 0,
 }) => {
+  const isMuslim = faithMode === 'muslim';
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('All');
   const [selectedLanguage, setSelectedLanguage] = useState<'all' | 'en' | 'hi'>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -203,28 +207,38 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       return (
         <div key="panchang" className="space-y-4">
           <section
-            aria-label="Panchang, watch, calendar and daily suvichar"
+            aria-label={isMuslim ? 'Hijri calendar, Salah timings and daily hikmat' : 'Panchang, watch, calendar and daily suvichar'}
             className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12"
           >
             <div className="lg:col-span-5">
-              <PanchangWatchCorner
-                selectedDate={selectedDate}
-                onSelectDate={setSelectedDate}
-              />
+              {isMuslim ? (
+                <HijriCalendarPanel
+                  selectedDate={selectedDate}
+                  onSelectDate={setSelectedDate}
+                />
+              ) : (
+                <PanchangWatchCorner
+                  selectedDate={selectedDate}
+                  onSelectDate={setSelectedDate}
+                />
+              )}
             </div>
             <div className="flex flex-col lg:col-span-7">
               <SuvicharBoard
                 selectedDate={selectedDate}
+                faithMode={faithMode}
                 onShiftDay={handleShiftDate}
                 onResetToday={handleResetToday}
               />
             </div>
           </section>
-          <LibraryRashifalTrigger
-            selectedDate={selectedDate}
-            refreshKey={rashifalRefreshKey}
-            onOpenModal={() => setShowRashifalModal(true)}
-          />
+          {!isMuslim && (
+            <LibraryRashifalTrigger
+              selectedDate={selectedDate}
+              refreshKey={rashifalRefreshKey}
+              onOpenModal={() => setShowRashifalModal(true)}
+            />
+          )}
         </div>
       );
     }
@@ -747,15 +761,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
       <AdUnit slot={ADSENSE_SLOTS.library} />
 
-      <RashifalModal
-        open={showRashifalModal}
-        initialDate={selectedDate}
-        onClose={() => {
-          setShowRashifalModal(false);
-          setRashifalRefreshKey((k) => k + 1);
-        }}
-        onOpenKundli={onOpenKundli}
-      />
+      {!isMuslim && (
+        <RashifalModal
+          open={showRashifalModal}
+          initialDate={selectedDate}
+          onClose={() => {
+            setShowRashifalModal(false);
+            setRashifalRefreshKey((k) => k + 1);
+          }}
+          onOpenKundli={onOpenKundli}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
       {storyPendingDelete && (
