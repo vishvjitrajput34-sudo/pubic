@@ -22,8 +22,8 @@ import {
   HADITH_MANUSCRIPT_ART_PATH,
   ISLAMIC_ALLAH_LOGO_PATH,
   QURAN_HERO_BANNER_PATH,
-  QURAN_SURAHS,
 } from '../data/islamicData';
+import {CompleteQuranReader} from './CompleteQuranReader';
 import {speakText, stopSpeech} from '../lib/speech';
 
 export interface IslamicCardPayload {
@@ -62,7 +62,6 @@ function saveIslamicBookmarks(ids: string[]): void {
 
 export const IbadatView: React.FC<IbadatViewProps> = ({onCreateIslamicCard}) => {
   const [activeTab, setActiveTab] = useState<IbadatTab>('quran');
-  const [selectedSurahId, setSelectedSurahId] = useState<string>(QURAN_SURAHS[0].id);
   const [selectedHadithCat, setSelectedHadithCat] = useState<'सभी' | HadithCategory>('सभी');
   const [selectedScripture, setSelectedScripture] = useState<EarlierScriptureKey>('taurat');
   const [searchQuery, setSearchQuery] = useState('');
@@ -130,28 +129,10 @@ export const IbadatView: React.FC<IbadatViewProps> = ({onCreateIslamicCard}) => 
     [handleCopy]
   );
 
-  const activeSurah = useMemo(
-    () => QURAN_SURAHS.find((s) => s.id === selectedSurahId) ?? QURAN_SURAHS[0],
-    [selectedSurahId]
-  );
-
-  const filteredSurahs = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return QURAN_SURAHS.filter((s) => {
-      if (showSavedOnly && !bookmarks.includes(`surah-${s.id}`)) return false;
-      if (!q) return true;
-      return (
-        s.titleHi.toLowerCase().includes(q) ||
-        s.titleEn.toLowerCase().includes(q) ||
-        s.virtueHi.toLowerCase().includes(q) ||
-        s.verses.some(
-          (v) =>
-            v.meaningHi.toLowerCase().includes(q) ||
-            v.transliterationHi.toLowerCase().includes(q)
-        )
-      );
-    });
-  }, [bookmarks, searchQuery, showSavedOnly]);
+  const handleStopSpeak = useCallback(() => {
+    stopSpeech();
+    setSpeakingId(null);
+  }, []);
 
   const filteredHadiths = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -228,7 +209,7 @@ export const IbadatView: React.FC<IbadatViewProps> = ({onCreateIslamicCard}) => 
                 इबादत व आसमानी किताबें
               </h1>
               <p className="max-w-xl text-xs leading-relaxed text-[#D8E6E1] sm:text-sm">
-                क़ुरआन मजीद, हदीस शरीफ़ और तौरत • ज़बूर • इंजील — पूरा संग्रह हिंदी अनुवाद व ऑडियो (सुनें) के साथ ऑफ़लाइन उपलब्ध।
+                संपूर्ण क़ुरआन मजीद (114 सूरह · 30 पारे · 6,236 आयतें), हदीस शरीफ़ और तौरत • ज़बूर • इंजील — हिंदी अनुवाद व ऑडियो (सुनें) के साथ ऑफ़लाइन उपलब्ध।
               </p>
             </div>
           </div>
@@ -314,7 +295,7 @@ export const IbadatView: React.FC<IbadatViewProps> = ({onCreateIslamicCard}) => 
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               activeTab === 'quran'
-                ? 'सूरह या आयत खोजें...'
+                ? 'सूरह नाम, नंबर, 2:255 या कोई भी आयत खोजें...'
                 : activeTab === 'hadith'
                   ? 'हदीस या विषय खोजें...'
                   : 'तौरत, ज़बूर या इंजील में खोजें...'
@@ -347,251 +328,24 @@ export const IbadatView: React.FC<IbadatViewProps> = ({onCreateIslamicCard}) => 
       </div>
 
       {/* ================================================================= */}
-      {/* TAB 1: QURAN MAJEED                                               */}
+      {/* TAB 1: COMPLETE QURAN MAJEED (114 Surahs · 30 Paras · 6,236 Ayahs)*/}
       {/* ================================================================= */}
       {activeTab === 'quran' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Surah List */}
-          <aside className="space-y-2 lg:col-span-4">
-            <p className="px-1 text-xs font-semibold text-[var(--app-muted)]">
-              प्रमुख सूरह व आयतें ({filteredSurahs.length})
-            </p>
-            <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1 lg:max-h-[680px]">
-              {filteredSurahs.map((surah) => {
-                const isSelected = surah.id === activeSurah.id;
-                const isSaved = bookmarks.includes(`surah-${surah.id}`);
-                return (
-                  <button
-                    key={surah.id}
-                    type="button"
-                    onClick={() => {
-                      stopSpeech();
-                      setSpeakingId(null);
-                      setSelectedSurahId(surah.id);
-                    }}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'border-[#1A4A43] bg-[#1A4A43] text-[#F6F4EF] shadow-xs dark:border-[#E2B459] dark:bg-[#1E3B35] dark:text-[#F6F4EF]'
-                        : 'border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-ink)] hover:bg-black/[0.02] dark:hover:bg-white/[0.04]'
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold tabular-nums ${
-                          isSelected
-                            ? 'bg-[#E2B459] text-[#101615]'
-                            : 'bg-[#ECE8DF] text-[#1A4A43] dark:bg-[#23322E] dark:text-[#E2B459]'
-                        }`}
-                      >
-                        {surah.surahNumber}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">{surah.titleHi}</p>
-                        <p
-                          className={`truncate text-[11px] ${
-                            isSelected ? 'text-[#D6E6E0]' : 'text-[var(--app-muted)]'
-                          }`}
-                        >
-                          {surah.revelationType} · {surah.totalAyahs} आयत
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-0.5">
-                      <span
-                        dir="rtl"
-                        lang="ar"
-                        className={`text-sm font-medium ${
-                          isSelected ? 'text-[#E8C97E]' : 'text-[#1A4A43] dark:text-[#E2B459]'
-                        }`}
-                      >
-                        {surah.titleAr.replace('سُورَةُ ', '')}
-                      </span>
-                      {isSaved && (
-                        <Bookmark className="h-3.5 w-3.5 text-[#E2B459]" fill="currentColor" />
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-              {filteredSurahs.length === 0 && (
-                <p className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-6 text-center text-xs text-[var(--app-muted)]">
-                  कोई मेल खाने वाली सूरह नहीं मिली।
-                </p>
-              )}
-            </div>
-          </aside>
-
-          {/* Active Surah Reader */}
-          <article className="space-y-4 rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs sm:p-7 lg:col-span-8">
-            <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--app-border)] pb-4">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-[#8C5A1E] dark:text-[#E2B459]">
-                  सूरह संख्या {activeSurah.surahNumber} · {activeSurah.revelationType} · कुल{' '}
-                  {activeSurah.totalAyahs} आयतें
-                </p>
-                <h2 className="font-display text-2xl font-semibold text-[var(--app-ink)]">
-                  {activeSurah.titleHi}
-                </h2>
-                <p className="text-xs text-[var(--app-muted)]">{activeSurah.titleEn}</p>
-                <p className="pt-1 text-xs leading-relaxed text-[var(--app-muted)]">
-                  फ़ज़ीलत: {activeSurah.virtueHi}
-                </p>
-              </div>
-              <p
-                dir="rtl"
-                lang="ar"
-                className="text-2xl font-semibold text-[#1A4A43] dark:text-[#E2B459]"
-              >
-                {activeSurah.titleAr}
-              </p>
-            </header>
-
-            {/* Reader Toolbar */}
-            <div className="flex flex-wrap items-center gap-2">
-              {(() => {
-                const surahSpeakId = `surah-${activeSurah.id}`;
-                const fullText = `${activeSurah.titleHi}। ${activeSurah.virtueHi}। ${activeSurah.verses
-                  .map((v) => `आयत ${v.ayah}: ${v.transliterationHi} अर्थ: ${v.meaningHi}`)
-                  .join(' ')}`;
-                const isSpeaking = speakingId === surahSpeakId;
-                const isSaved = bookmarks.includes(surahSpeakId);
-                return (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleSpeak(surahSpeakId, fullText)}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#1A4A43] px-4 text-xs font-semibold text-[#F6F4EF] transition-opacity hover:opacity-90 cursor-pointer dark:bg-[#E2B459] dark:text-[#101615]"
-                    >
-                      {isSpeaking ? (
-                        <>
-                          <Square className="h-3.5 w-3.5 fill-current" />
-                          <span>रोकें</span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 className="h-4 w-4" />
-                          <span>पूरी सूरह सुनें</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleBookmark(surahSpeakId)}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] px-3.5 text-xs font-semibold text-[var(--app-ink)] hover:bg-black/5 cursor-pointer dark:hover:bg-white/10"
-                    >
-                      <Bookmark className="h-4 w-4" fill={isSaved ? 'currentColor' : 'none'} />
-                      <span>{isSaved ? 'सहेजी गई' : 'सहेजें'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => void handleCopy(surahSpeakId, fullText)}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] px-3.5 text-xs font-semibold text-[var(--app-ink)] hover:bg-black/5 cursor-pointer dark:hover:bg-white/10"
-                    >
-                      {copiedId === surahSpeakId ? (
-                        <Check className="h-4 w-4 text-emerald-600" />
-                      ) : (
-                        <Copy className="h-4 w-4" />
-                      )}
-                      <span>कॉपी</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleShare(surahSpeakId, activeSurah.titleHi, fullText)
-                      }
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--app-border)] px-3.5 text-xs font-semibold text-[var(--app-ink)] hover:bg-black/5 cursor-pointer dark:hover:bg-white/10"
-                    >
-                      <Share2 className="h-4 w-4" />
-                      <span>शेयर</span>
-                    </button>
-                  </>
-                );
-              })()}
-            </div>
-
-            {/* Verses List */}
-            <div className="divide-y divide-[var(--app-border)]">
-              {activeSurah.verses.map((v) => {
-                const vid = `ayah-${activeSurah.id}-${v.ayah}`;
-                const verseText = `${activeSurah.titleHi} (आयत ${v.ayah})\n\n${v.arabic}\n${v.transliterationHi}\n\nअर्थ: ${v.meaningHi}\n— Lanternleaf`;
-                return (
-                  <div key={vid} className="space-y-3 py-5 first:pt-2">
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="flex h-7 min-w-[28px] shrink-0 items-center justify-center rounded-lg bg-[#FAF5E9] px-2 text-xs font-bold tabular-nums text-[#8C5A1E] dark:bg-[#22302C] dark:text-[#E2B459]">
-                        {v.ayah}
-                      </span>
-                      <p
-                        dir="rtl"
-                        lang="ar"
-                        className={`flex-1 text-right font-medium text-[#17211F] dark:text-[#F4EFE4] ${arabicSizeClass}`}
-                      >
-                        {v.arabic}
-                      </p>
-                    </div>
-                    <p
-                      className={`storybook-prose-hi font-medium text-[#1A4A43] dark:text-[#88C6BA] ${proseSizeClass}`}
-                    >
-                      {v.transliterationHi}
-                    </p>
-                    <p
-                      className={`storybook-prose-hi text-[var(--app-ink)] ${proseSizeClass}`}
-                    >
-                      {v.meaningHi}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleToggleSpeak(vid, `${v.transliterationHi} अर्थ: ${v.meaningHi}`)
-                        }
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--app-border)] px-2.5 text-xs font-medium text-[var(--app-muted)] hover:bg-black/5 cursor-pointer dark:hover:bg-white/10"
-                      >
-                        {speakingId === vid ? (
-                          <Square className="h-3 w-3 fill-current" />
-                        ) : (
-                          <Volume2 className="h-3.5 w-3.5" />
-                        )}
-                        <span>{speakingId === vid ? 'रोकें' : 'सुनें'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy(vid, verseText)}
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--app-border)] px-2.5 text-xs font-medium text-[var(--app-muted)] hover:bg-black/5 cursor-pointer dark:hover:bg-white/10"
-                      >
-                        {copiedId === vid ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                        <span>कॉपी</span>
-                      </button>
-                      {onCreateIslamicCard && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onCreateIslamicCard({
-                              id: vid,
-                              title: `${activeSurah.titleHi} · आयत ${v.ayah}`,
-                              message: `${v.arabic}\n\n${v.meaningHi}`,
-                              footerTag: `क़ुरआन मजीद · ${activeSurah.surahNumber}:${v.ayah}`,
-                            })
-                          }
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#D4B574]/50 bg-[#FAF5E9] px-2.5 text-xs font-medium text-[#7C5220] hover:bg-[#F3E9D2] cursor-pointer dark:border-[#4F4023] dark:bg-[#242016] dark:text-[#E2B459]"
-                        >
-                          <ImageIcon className="h-3.5 w-3.5" />
-                          <span>कार्ड बनाएँ</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </article>
-        </div>
+        <CompleteQuranReader
+          searchQuery={searchQuery}
+          showSavedOnly={showSavedOnly}
+          bookmarks={bookmarks}
+          toggleBookmark={toggleBookmark}
+          speakingId={speakingId}
+          onToggleSpeak={handleToggleSpeak}
+          onStopSpeak={handleStopSpeak}
+          copiedId={copiedId}
+          onCopy={handleCopy}
+          onShare={handleShare}
+          proseSizeClass={proseSizeClass}
+          arabicSizeClass={arabicSizeClass}
+          onCreateIslamicCard={onCreateIslamicCard}
+        />
       )}
 
       {/* ================================================================= */}

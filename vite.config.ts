@@ -102,6 +102,20 @@ export default defineConfig(() => {
                 },
               },
             },
+            {
+              urlPattern: /\/data\/quran-complete\.json$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'quran-complete-offline-cache',
+                expiration: {
+                  maxEntries: 2,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
           ],
         },
         devOptions: {

@@ -13,6 +13,7 @@ import type {FaithMode, HomeSectionId} from '../lib/appPreferences';
 import type {ReadingProgress, Story, StoryCategory} from '../types';
 import {ADSENSE_SLOTS} from '../lib/adsense';
 import {AdUnit} from './AdUnit';
+import {DailyHabitHub} from './DailyHabitHub';
 import {LibraryRashifalTrigger, RashifalModal} from './DailyRashifalPanel';
 import {HijriCalendarPanel} from './HijriCalendarPanel';
 import {IllustratedScene} from './IllustratedScene';
@@ -239,6 +240,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               onOpenModal={() => setShowRashifalModal(true)}
             />
           )}
+          <DailyHabitHub
+            faithMode={faithMode}
+            onPickRandomStory={() => {
+              if (stories.length === 0) return;
+              const pick = stories[Math.floor(Math.random() * stories.length)];
+              if (pick) onOpenStory(pick, 0);
+            }}
+          />
         </div>
       );
     }

@@ -1,3 +1,7 @@
+import {ISLAMIC_SUVICHAR_PART_1} from './islamicSuvicharPart1';
+import {ISLAMIC_SUVICHAR_PART_2} from './islamicSuvicharPart2';
+import {ISLAMIC_SUVICHAR_PART_3} from './islamicSuvicharPart3';
+
 export const ISLAMIC_ALLAH_LOGO_PATH =
   '/src/assets/images/islamic_allah_logo_1798878311425.jpg';
 export const QURAN_HERO_BANNER_PATH =
@@ -1072,6 +1076,9 @@ export const ISLAMIC_HIKMAT_QUOTES: IslamicHikmatQuote[] = [
     sourceHi: 'सूरह अत-तलाक़ (65:3)',
     reflectionHi: 'फिक्र की जगह मेहनत और दुआ का रास्ता चुनें।',
   },
+  ...ISLAMIC_SUVICHAR_PART_1,
+  ...ISLAMIC_SUVICHAR_PART_2,
+  ...ISLAMIC_SUVICHAR_PART_3,
 ];
 
 export function getDailyIslamicHikmat(date: Date): {
