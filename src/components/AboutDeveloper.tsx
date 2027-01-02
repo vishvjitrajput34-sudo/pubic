@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {Check, Instagram, MapPin, MessageCircle, Share2, X} from 'lucide-react';
+import {shareTextNative} from '../lib/nativeBridge';
 
 const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEw8M2KGGGPhtKvLO2S';
 const INSTAGRAM_URL = 'https://www.instagram.com/singh_vishvjit?cnvx=ZGV5Mm9oeHJ3azBo';
@@ -20,28 +21,17 @@ export const AboutDeveloperCard: React.FC<AboutDeveloperCardProps> = ({
 
   const handleShareApp = async () => {
     const shareText =
-      'Read Lanternleaf — illustrated stories, Hindi shayari, and jokes built by Vishvjeet Kumar Singh.';
+      'Read GyanDeep — illustrated stories, Hindi shayari, and jokes built by Vishvjeet Kumar Singh.';
     const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
+    const fullText = `${shareText} ${shareUrl}`.trim();
 
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Lanternleaf — Built by Vishvjeet Kumar Singh',
-          text: shareText,
-          url: shareUrl,
-        });
-        return;
-      } catch {
-        // Cancelled or unsupported; fall back to clipboard copy
-      }
-    }
-
-    try {
-      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`.trim());
+    const outcome = await shareTextNative(
+      'GyanDeep — Built by Vishvjeet Kumar Singh',
+      fullText
+    );
+    if (outcome === 'copied') {
       setSharedFeedback(true);
       window.setTimeout(() => setSharedFeedback(false), 2200);
-    } catch {
-      // Ignore clipboard failures
     }
   };
 
@@ -79,7 +69,7 @@ export const AboutDeveloperCard: React.FC<AboutDeveloperCardProps> = ({
               )}
             </div>
             <p className="relative mt-5 text-center text-xs font-medium tracking-wide text-[#E2B459]">
-              Creator · Lanternleaf
+              Creator · GyanDeep
             </p>
           </div>
         </div>

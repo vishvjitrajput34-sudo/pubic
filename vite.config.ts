@@ -21,10 +21,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Lanternleaf — Offline Storybook',
-          short_name: 'Lanternleaf',
+          name: 'GyanDeep — कहानियाँ, ज्ञान व कार्ड स्टूडियो',
+          short_name: 'GyanDeep',
           description:
-            'An offline illustrated storybook library with custom artwork, bedtime tales, and a built-in story creator for Android reading anywhere.',
+            'ऑफ़लाइन हिंदी कहानियाँ, गीता, क़ुरआन, हदीस, सुविचार, पंचांग, कुंडली, हस्तरेखा AI, शायरी और प्रो कार्ड स्टूडियो — एक ही ऐप में।',
           theme_color: '#1A4A43',
           background_color: '#F6F4EF',
           display: 'standalone',

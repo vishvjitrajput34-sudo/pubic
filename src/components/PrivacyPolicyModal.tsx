@@ -32,7 +32,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({onClose})
           <h2 className="font-display text-2xl font-semibold">Privacy Policy</h2>
         </div>
         <p className="mt-1 text-xs text-[#5E6C68] dark:text-[#8E9E99]">
-          Last updated: December 2026 · Lanternleaf
+          Last updated: December 2026 · GyanDeep
         </p>
 
         <div className="mt-6 space-y-5 text-sm leading-relaxed text-[#3E4C48] dark:text-[#C5CECA]">
@@ -41,7 +41,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({onClose})
               1. Information Stored on Your Device
             </h3>
             <p>
-              Lanternleaf does not require login or account creation. Your bookmarks, reading
+              GyanDeep does not require login or account creation. Your bookmarks, reading
               progress, theme preferences, saved passages, and any custom stories you write are
               stored locally on your device using browser storage (localStorage and IndexedDB) and
               are not uploaded to our servers.
@@ -84,7 +84,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({onClose})
               4. Family &amp; Reader Safety
             </h3>
             <p>
-              Lanternleaf is designed for general family reading without user-to-user messaging,
+              GyanDeep is designed for general family reading without user-to-user messaging,
               public comments, or hidden data collection. We do not knowingly collect personal
               contact information from children.
             </p>

@@ -23,14 +23,17 @@ import {
   Share2,
   ShieldCheck,
   Sparkles,
+  Square,
   SwitchCamera,
   Trash2,
   UserCheck,
   Users,
+  Volume2,
   X,
 } from 'lucide-react';
 import {buildHastRekhaPatrikaHtml, exportHastRekhaPdf} from '../lib/hastRekhaPdf';
-import {getApiBaseUrl} from '../lib/nativeBridge';
+import {getApiBaseUrl, shareTextNative} from '../lib/nativeBridge';
+import {speakText, stopSpeech} from '../lib/speech';
 import {
   getOptimizedPdfAssets,
   isMobileOrStandaloneApp,
@@ -274,6 +277,13 @@ export const HastRekhaAiView: React.FC = () => {
   const [report, setReport] = useState<HastRekhaReport | null>(null);
   const [reportOwner, setReportOwner] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, []);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -681,21 +691,34 @@ export const HastRekhaAiView: React.FC = () => {
     }
   }, [shareText]);
 
+  const handleToggleSpeak = useCallback(() => {
+    if (!shareText) return;
+    if (isSpeaking) {
+      stopSpeech();
+      setIsSpeaking(false);
+      return;
+    }
+    stopSpeech();
+    setIsSpeaking(true);
+    const ok = speakText(shareText, {
+      fallbackLang: 'hi-IN',
+      onEnd: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
+    if (!ok) setIsSpeaking(false);
+  }, [isSpeaking, shareText]);
+
   const handleShare = useCallback(async () => {
     if (!shareText) return;
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: `हस्तरेखा AI विश्लेषण${reportOwner ? ` — ${reportOwner}` : ''}`,
-          text: shareText,
-        });
-        return;
-      } catch {
-        // User cancelled or share failed; fall back to copy
-      }
+    const outcome = await shareTextNative(
+      `हस्तरेखा AI विश्लेषण${reportOwner ? ` — ${reportOwner}` : ''}`,
+      shareText
+    );
+    if (outcome === 'copied') {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
     }
-    await handleCopy();
-  }, [handleCopy, reportOwner, shareText]);
+  }, [reportOwner, shareText]);
 
   const pdfPreviewHtml = useMemo(() => {
     if (!showPdfPreview || !report?.isPalmImage || !pdfAssets) return '';
@@ -1023,6 +1046,27 @@ export const HastRekhaAiView: React.FC = () => {
                   </div>
 
                   <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleToggleSpeak}
+                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold cursor-pointer ${
+                        isSpeaking
+                          ? 'bg-[#C85A17] text-white'
+                          : 'border border-[#DFD6C3] bg-white text-[#17211F] hover:bg-[#F4EFE3] dark:border-[#2C3A35] dark:bg-[#17201E] dark:text-[#EAE6DC]'
+                      }`}
+                    >
+                      {isSpeaking ? (
+                        <>
+                          <Square className="h-3.5 w-3.5 fill-current" />
+                          <span>रोकें</span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="h-3.5 w-3.5" />
+                          <span>सुनें</span>
+                        </>
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleCopy()}

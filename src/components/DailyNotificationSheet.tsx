@@ -30,6 +30,7 @@ import {
   requestNativeNotificationPermission,
   scheduleNativeDailyNotification,
   sendNativeTestNotification,
+  shareTextNative,
 } from '../lib/nativeBridge';
 import {subscribeOneSignalPush} from '../lib/onesignal';
 import type {FaithMode} from '../lib/appPreferences';
@@ -117,21 +118,11 @@ export const DailyNotificationSheet: React.FC<DailyNotificationSheetProps> = ({
 
   const handleShareSuvichar = useCallback(async () => {
     const text = isMuslim
-      ? `${digest.greeting} (${digest.hijri.formattedHi})\n\nआज की हिकमत:\n“${digest.hikmat.thoughtHi}”\n— ${digest.hikmat.sourceHi}\n\nआज का सुन्नत अमल: ${digest.sunnahGuidance.sunnahDeedHi}\n\n— Lanternleaf`
-      : `${digest.greeting} (${digest.dateLabelHi})\n\nआज का सुविचार:\n“${digest.suvichar.thought}”\n\n${digest.rashifal.rashiSymbol} ${digest.rashifal.rashiNameHi}: ${digest.rashifal.moodTitle}\nशुभ रंग: ${digest.rashifal.dressAdvice.primaryColorName}\n\n— Lanternleaf`;
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({title: 'Lanternleaf दैनिक अपडेट', text});
-        return;
-      } catch {
-        // Cancelled
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text);
+      ? `${digest.greeting} (${digest.hijri.formattedHi})\n\nआज की हिकमत:\n“${digest.hikmat.thoughtHi}”\n— ${digest.hikmat.sourceHi}\n\nआज का सुन्नत अमल: ${digest.sunnahGuidance.sunnahDeedHi}\n\n— GyanDeep`
+      : `${digest.greeting} (${digest.dateLabelHi})\n\nआज का सुविचार:\n“${digest.suvichar.thought}”\n\n${digest.rashifal.rashiSymbol} ${digest.rashifal.rashiNameHi}: ${digest.rashifal.moodTitle}\nशुभ रंग: ${digest.rashifal.dressAdvice.primaryColorName}\n\n— GyanDeep`;
+    const outcome = await shareTextNative('GyanDeep दैनिक अपडेट', text);
+    if (outcome === 'copied') {
       showTempMsg('आज का अपडेट कॉपी हो गया — WhatsApp पर शेयर करें।');
-    } catch {
-      // Ignore
     }
   }, [digest, isMuslim, showTempMsg]);
 

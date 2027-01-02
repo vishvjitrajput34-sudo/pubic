@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {speakText, stopSpeech as cancelSpeech} from '../lib/speech';
+import {shareTextNative} from '../lib/nativeBridge';
 import {
   BookOpen,
   Check,
@@ -136,17 +137,13 @@ export const DurgaSaptashatiView: React.FC = () => {
 
   const handleShareText = useCallback(
     async (id: string, title: string, text: string) => {
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        try {
-          await navigator.share({title, text});
-          return;
-        } catch {
-          // Cancelled; fall back to copy
-        }
+      const outcome = await shareTextNative(title, text);
+      if (outcome === 'copied') {
+        setCopiedId(id);
+        window.setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 1800);
       }
-      await handleCopyText(id, text);
     },
-    [handleCopyText]
+    []
   );
 
   const formatSectionText = useCallback(

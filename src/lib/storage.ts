@@ -332,7 +332,7 @@ export function parseBackupFile(file: File): Promise<BackupPayload> {
       try {
         const parsed = JSON.parse(String(reader.result)) as Partial<BackupPayload>;
         if (!parsed || !Array.isArray(parsed.customStories)) {
-          throw new Error('This file is not a valid Lanternleaf backup.');
+          throw new Error('This file is not a valid GyanDeep backup.');
         }
         resolve({
           version: 1,

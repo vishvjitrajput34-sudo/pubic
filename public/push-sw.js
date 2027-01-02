@@ -3,7 +3,7 @@
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Lanternleaf दैनिक अपडेट',
+    title: 'GyanDeep दैनिक अपडेट',
     body: 'आज का सुविचार, राशिफल और पंचांग तैयार है।',
     url: '/',
     tag: 'lanternleaf-daily-push',

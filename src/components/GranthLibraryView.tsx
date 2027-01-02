@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {speakText, stopSpeech as cancelSpeech} from '../lib/speech';
+import {shareTextNative} from '../lib/nativeBridge';
 import {
   Check,
   ChevronLeft,
@@ -173,17 +174,13 @@ export const GranthLibraryView: React.FC = () => {
 
   const handleShare = useCallback(
     async (id: string, title: string, text: string) => {
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        try {
-          await navigator.share({title, text});
-          return;
-        } catch {
-          // Cancelled; fall back to copy
-        }
+      const outcome = await shareTextNative(title, text);
+      if (outcome === 'copied') {
+        setCopiedId(id);
+        window.setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 1800);
       }
-      await handleCopy(id, text);
     },
-    [handleCopy]
+    []
   );
 
   const scale = SCALE_CLASSES[fontScale];

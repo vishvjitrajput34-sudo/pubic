@@ -1,4 +1,4 @@
-# Lanternleaf — Android Studio (Capacitor) Guide
+# GyanDeep (ज्ञानदीप) — Android Studio (Capacitor) Guide
 
 This project is now ready for **Android Studio** using **Capacitor** (real native APK / AAB with Splash Screen, Status Bar colors, Hardware Back button, Haptics, and offline daily Alarm Notifications).
 

@@ -268,13 +268,9 @@ export const CompleteQuranReader: React.FC<CompleteQuranReaderProps> = ({
       onStopSpeak();
       return;
     }
-    // Keep TTS payload under Android utterance limit (~3,500 chars)
-    let spoken = `${activeMeta.titleHi}। `;
-    for (const item of visibleAyahSlice) {
-      const part = `आयत ${item.ayahNum}: ${item.hi} `;
-      if (spoken.length + part.length > 3400) break;
-      spoken += part;
-    }
+    // speech.ts splits long text safely into 2,600-char chunks for Android native TTS
+    const parts = visibleAyahSlice.map((item) => `आयत ${item.ayahNum}: ${item.hi}`);
+    const spoken = `${activeMeta.titleHi}। ${parts.join(' ')}`;
     onToggleSpeak(surahSpeakId, spoken);
   };
 
@@ -720,7 +716,7 @@ export const CompleteQuranReader: React.FC<CompleteQuranReaderProps> = ({
                   const isSaved = bookmarks.includes(vid);
                   const isHighlighted = targetAyah === v.ayahNum;
                   const isSajda = QURAN_SAJDA_KEYS.has(ayahKey);
-                  const verseText = `सूरह ${activeMeta.titleHi} (${ayahKey})\n\n${v.ar}\n${v.tr}\n\nअर्थ: ${v.hi}\n— Lanternleaf`;
+                  const verseText = `सूरह ${activeMeta.titleHi} (${ayahKey})\n\n${v.ar}\n${v.tr}\n\nअर्थ: ${v.hi}\n— GyanDeep`;
 
                   return (
                     <div

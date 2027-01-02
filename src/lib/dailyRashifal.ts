@@ -414,6 +414,6 @@ export const formatRashifalShareText = (d: DailyRashifal, ownerName?: string): s
     `\n👕 आज कौन सा कपड़ा पहनें: ${d.dressAdvice.primaryColorName} (साथ में ${d.dressAdvice.accentColorName})\n${d.dressAdvice.garmentTip}`,
     `\n🌟 आज क्या शुभ रहेगा:\n• शुभ अंक: ${d.auspicious.luckyNumber}\n• शुभ समय: ${d.auspicious.luckyTime}\n• शुभ दिशा: ${d.auspicious.luckyDirection}\n• शुभ कार्य: ${d.auspicious.auspiciousAct}\n• सावधानी: ${d.auspicious.avoidTip}`,
     `\nमंत्र: ${d.auspicious.mantra}`,
-    `\n— Lanternleaf दैनिक राशिफल`,
+    `\n— GyanDeep दैनिक राशिफल`,
   ].join('\n');
 };

@@ -21,7 +21,7 @@ import {
   ISLAMIC_NAMES,
   TASBIH_PRESETS,
 } from '../data/islamicData';
-import {triggerLightHaptic} from '../lib/nativeBridge';
+import {shareTextNative, triggerLightHaptic} from '../lib/nativeBridge';
 import {speakText, stopSpeech} from '../lib/speech';
 import {HijriCalendarPanel} from './HijriCalendarPanel';
 
@@ -119,17 +119,13 @@ export const IslamicCompanionView: React.FC<IslamicCompanionViewProps> = ({onOpe
 
   const handleShare = useCallback(
     async (id: string, title: string, text: string) => {
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        try {
-          await navigator.share({title, text});
-          return;
-        } catch {
-          // Cancelled
-        }
+      const res = await shareTextNative(title, text);
+      if (res === 'copied') {
+        setCopiedId(id);
+        window.setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1800);
       }
-      await handleCopy(id, text);
     },
-    [handleCopy]
+    []
   );
 
   const handleTasbihTap = () => {
@@ -401,7 +397,7 @@ export const IslamicCompanionView: React.FC<IslamicCompanionViewProps> = ({onOpe
             <div className="space-y-3">
               {DAILY_DUAS.map((d) => {
                 const did = `dua-${d.id}`;
-                const shareText = `${d.occasionHi}\n\n${d.arabic}\n${d.transliterationHi}\n\nअर्थ: ${d.meaningHi}\n— Lanternleaf`;
+                const shareText = `${d.occasionHi}\n\n${d.arabic}\n${d.transliterationHi}\n\nअर्थ: ${d.meaningHi}\n— GyanDeep`;
                 return (
                   <article
                     key={d.id}

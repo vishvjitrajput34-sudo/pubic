@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {CheckCircle2, Download, Share2, X} from 'lucide-react';
+import {isNativePlatform} from '../lib/nativeBridge';
 import {sharePdfFile, type GeneratedPdfResult} from '../lib/pdfExport';
 
 interface PdfReadyBarProps {
@@ -16,6 +17,7 @@ export const PdfReadyBar: React.FC<PdfReadyBarProps> = ({
   compact = false,
 }) => {
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const nativeApp = isNativePlatform();
 
   const handleShare = async () => {
     setShareNote(null);
@@ -27,7 +29,7 @@ export const PdfReadyBar: React.FC<PdfReadyBarProps> = ({
   };
 
   const canShareFiles =
-    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+    nativeApp || (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
 
   return (
     <div
@@ -43,29 +45,42 @@ export const PdfReadyBar: React.FC<PdfReadyBarProps> = ({
               PDF तैयार है · {pdf.pageCount} पृष्ठ · {pdf.sizeLabel}
             </p>
             <p className="truncate text-[11px] text-[#35634C] dark:text-[#8CC8A7]">
-              {pdf.fileName} — डाउनलोड शुरू न हो तो नीचे दबाएं
+              {pdf.fileName} — {nativeApp ? 'खोलने या सेव करने के लिए नीचे दबाएं' : 'डाउनलोड शुरू न हो तो नीचे दबाएं'}
             </p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <a
-            href={pdf.url}
-            download={pdf.fileName}
-            rel="noopener"
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#1A4A43] px-3 text-xs font-semibold text-white hover:bg-[#133833] dark:bg-[#235F56]"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>डाउनलोड</span>
-          </a>
-          {canShareFiles && (
+          {nativeApp ? (
             <button
               type="button"
               onClick={() => void handleShare()}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#1A4A43]/25 bg-white px-3 text-xs font-semibold text-[#1A4A43] hover:bg-[#F4FBF7] cursor-pointer dark:border-[#396A55] dark:bg-[#192D24] dark:text-[#C4F0D7]"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#1A4A43] px-3 text-xs font-semibold text-white hover:bg-[#133833] cursor-pointer dark:bg-[#235F56]"
             >
-              <Share2 className="h-3.5 w-3.5" />
-              <span>शेयर / खोलें</span>
+              <Download className="h-3.5 w-3.5" />
+              <span>सेव / शेयर PDF</span>
             </button>
+          ) : (
+            <>
+              <a
+                href={pdf.url}
+                download={pdf.fileName}
+                rel="noopener"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#1A4A43] px-3 text-xs font-semibold text-white hover:bg-[#133833] dark:bg-[#235F56]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>डाउनलोड</span>
+              </a>
+              {canShareFiles && (
+                <button
+                  type="button"
+                  onClick={() => void handleShare()}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#1A4A43]/25 bg-white px-3 text-xs font-semibold text-[#1A4A43] hover:bg-[#F4FBF7] cursor-pointer dark:border-[#396A55] dark:bg-[#192D24] dark:text-[#C4F0D7]"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>शेयर / खोलें</span>
+                </button>
+              )}
+            </>
           )}
           <button
             type="button"

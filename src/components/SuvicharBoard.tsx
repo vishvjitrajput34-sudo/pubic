@@ -19,6 +19,7 @@ import {
 } from '../data/islamicData';
 import {getDailySuvichar} from '../data/suvicharData';
 import type {FaithMode} from '../lib/appPreferences';
+import {shareTextNative} from '../lib/nativeBridge';
 import {HINDI_MONTHS_GREGORIAN} from '../lib/panchang';
 
 interface SuvicharBoardProps {
@@ -106,7 +107,7 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
 
   const shareText = `${boardTitle} (${dateLabel})\n\n“${boardThought}”${
     boardSubline ? `\n\n${boardSubline}` : ''
-  }\n\n— Lanternleaf ${isMuslim ? 'इस्लामी हिकमत' : 'दैनिक सुविचार पट्ट'}`;
+  }\n\n— GyanDeep ${isMuslim ? 'इस्लामी हिकमत' : 'दैनिक सुविचार पट्ट'}`;
 
   const handleToggleSpeak = useCallback(() => {
     if (speaking) {
@@ -135,16 +136,12 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
   }, [shareText]);
 
   const handleShare = useCallback(async () => {
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({title: boardTitle, text: shareText});
-        return;
-      } catch {
-        // Cancelled; fall back to copy
-      }
+    const res = await shareTextNative(boardTitle, shareText);
+    if (res === 'copied') {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
     }
-    await handleCopy();
-  }, [boardTitle, handleCopy, shareText]);
+  }, [boardTitle, shareText]);
 
   return (
     <section
@@ -376,7 +373,7 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
 
             <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
               {filteredIslamicQuotes.slice(0, listVisibleCount).map((item, idx) => {
-                const txt = `“${item.thoughtHi}”\n\n${item.sourceHi} — ${item.reflectionHi}\n— Lanternleaf इस्लामी सुविचार`;
+                const txt = `“${item.thoughtHi}”\n\n${item.sourceHi} — ${item.reflectionHi}\n— GyanDeep इस्लामी सुविचार`;
                 const isSp = modalSpeakingId === item.id;
                 return (
                   <article
@@ -443,11 +440,15 @@ export const SuvicharBoard: React.FC<SuvicharBoardProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          if (typeof navigator !== 'undefined' && navigator.share) {
-                            void navigator.share({title: item.theme, text: txt}).catch(() => {});
-                          } else {
-                            void navigator.clipboard.writeText(txt).catch(() => {});
-                          }
+                          void shareTextNative(item.theme, txt).then((res) => {
+                            if (res === 'copied') {
+                              setModalCopiedId(item.id);
+                              window.setTimeout(
+                                () => setModalCopiedId((c) => (c === item.id ? null : c)),
+                                1600
+                              );
+                            }
+                          });
                         }}
                         className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--app-border)] px-2.5 text-xs font-medium text-[var(--app-muted)] hover:bg-black/5 cursor-pointer dark:hover:bg-white/10"
                       >

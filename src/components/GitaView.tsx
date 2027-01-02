@@ -1,5 +1,6 @@
-import React, {useCallback, useMemo, useState} from 'react';
-import {speakText} from '../lib/speech';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import {speakText, stopSpeech} from '../lib/speech';
+import {shareTextNative} from '../lib/nativeBridge';
 import {
   Check,
   Copy,
@@ -8,6 +9,7 @@ import {
   Search,
   Share2,
   Shuffle,
+  Square,
   Volume2,
   X,
 } from 'lucide-react';
@@ -39,6 +41,13 @@ export const GitaView: React.FC<GitaViewProps> = ({onCreateCard}) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [favIds, setFavIds] = useState<string[]>(() => loadShortFavorites('favGita'));
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, []);
   const [spotlightId, setSpotlightId] = useState<string>('bg-2-47');
 
   const chapterMap = useMemo(() => {
@@ -112,24 +121,31 @@ export const GitaView: React.FC<GitaViewProps> = ({onCreateCard}) => {
   };
 
   const handleShare = async (item: GitaShloka) => {
-    const text = formatShareText(item);
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: `भगवद्गीता ${item.chapter}.${item.verse}`,
-          text,
-        });
-        return;
-      } catch {
-        // Cancelled; fall back to copy
-      }
+    const outcome = await shareTextNative(
+      `भगवद्गीता ${item.chapter}.${item.verse}`,
+      formatShareText(item)
+    );
+    if (outcome === 'copied') {
+      setCopiedId(item.id);
+      window.setTimeout(() => setCopiedId((curr) => (curr === item.id ? null : curr)), 1800);
     }
-    await handleCopy(item);
   };
 
   const handleReadAloud = (item: GitaShloka) => {
+    if (speakingId === item.id) {
+      stopSpeech();
+      setSpeakingId(null);
+      return;
+    }
+    stopSpeech();
     const spoken = `${item.sanskrit.replace(/\n/g, ' ')}। हिंदी भावार्थ। ${item.bhavarth}`;
-    speakText(spoken, {fallbackLang: 'hi-IN'});
+    setSpeakingId(item.id);
+    const ok = speakText(spoken, {
+      fallbackLang: 'hi-IN',
+      onEnd: () => setSpeakingId((cur) => (cur === item.id ? null : cur)),
+      onError: () => setSpeakingId((cur) => (cur === item.id ? null : cur)),
+    });
+    if (!ok) setSpeakingId(null);
   };
 
   const handleShuffle = () => {
@@ -249,8 +265,17 @@ export const GitaView: React.FC<GitaViewProps> = ({onCreateCard}) => {
                   onClick={() => handleReadAloud(spotlightShloka)}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white/10 px-3.5 text-xs font-medium text-[#F6F4EF] hover:bg-white/20 cursor-pointer"
                 >
-                  <Volume2 className="h-4 w-4" />
-                  <span>सुनें</span>
+                  {speakingId === spotlightShloka.id ? (
+                    <>
+                      <Square className="h-3.5 w-3.5 fill-current" />
+                      <span>रोकें</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="h-4 w-4" />
+                      <span>सुनें</span>
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -485,10 +510,18 @@ export const GitaView: React.FC<GitaViewProps> = ({onCreateCard}) => {
                         <button
                           type="button"
                           onClick={() => handleReadAloud(item)}
-                          className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#5E6C68] hover:bg-black/5 dark:text-[#8E9E99] dark:hover:bg-white/10 cursor-pointer"
-                          aria-label="Listen to shloka"
+                          className={`flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg cursor-pointer ${
+                            speakingId === item.id
+                              ? 'bg-[#1A4A43] text-[#F6F4EF] dark:bg-[#E2B459] dark:text-[#101615]'
+                              : 'text-[#5E6C68] hover:bg-black/5 dark:text-[#8E9E99] dark:hover:bg-white/10'
+                          }`}
+                          aria-label={speakingId === item.id ? 'Stop audio' : 'Listen to shloka'}
                         >
-                          <Volume2 className="h-4 w-4" />
+                          {speakingId === item.id ? (
+                            <Square className="h-3.5 w-3.5 fill-current" />
+                          ) : (
+                            <Volume2 className="h-4 w-4" />
+                          )}
                         </button>
                         <button
                           type="button"

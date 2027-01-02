@@ -293,7 +293,7 @@ export const buildCombinedNotificationContent = (
       parts.push(`आज का सुन्नत अमल: ${digest.sunnahGuidance.sunnahDeedHi}`);
     }
     return {
-      title: `${digest.greeting} · Lanternleaf दैनिक अपडेट`,
+      title: `${digest.greeting} · GyanDeep दैनिक अपडेट`,
       body: parts.join('\n') || digest.hikmat.thoughtHi,
     };
   }
@@ -313,7 +313,7 @@ export const buildCombinedNotificationContent = (
   if (prefs.includeGita && parts.length < 3) {
     parts.push(`गीता ${digest.gitaShloka.chapter}.${digest.gitaShloka.verse}: ${digest.gitaShloka.sutra}`);
   }
-  const title = `${digest.greeting} · Lanternleaf दैनिक अपडेट`;
+  const title = `${digest.greeting} · GyanDeep दैनिक अपडेट`;
   const body = parts.join('\n') || digest.suvichar.thought;
   return {title, body};
 };

@@ -9,13 +9,17 @@ import {
   Printer,
   Share2,
   Sparkles,
+  Square,
   Trash2,
+  Volume2,
   X,
 } from 'lucide-react';
 import {BIRTH_CITIES} from '../data/kundliData';
 import {ADSENSE_SLOTS} from '../lib/adsense';
 import {generateKundliReport, type KundliInput, type KundliReport} from '../lib/kundli';
 import {buildKundliPatrikaHtml, exportKundliPdf} from '../lib/kundliPdf';
+import {shareTextNative} from '../lib/nativeBridge';
+import {speakText, stopSpeech} from '../lib/speech';
 import {
   getOptimizedPdfAssets,
   isMobileOrStandaloneApp,
@@ -80,6 +84,13 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
   const [report, setReport] = useState<KundliReport | null>(null);
   const [reportTab, setReportTab] = useState<ReportTab>('overview');
   const [copied, setCopied] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, []);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -255,18 +266,31 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
     }
   }, [shareSummary]);
 
+  const handleToggleSpeak = useCallback(() => {
+    if (!shareSummary) return;
+    if (isSpeaking) {
+      stopSpeech();
+      setIsSpeaking(false);
+      return;
+    }
+    stopSpeech();
+    setIsSpeaking(true);
+    const ok = speakText(shareSummary, {
+      fallbackLang: 'hi-IN',
+      onEnd: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
+    if (!ok) setIsSpeaking(false);
+  }, [isSpeaking, shareSummary]);
+
   const handleShare = useCallback(async () => {
     if (!report || !shareSummary) return;
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({title: `${report.name} की जन्म कुंडली`, text: shareSummary});
-        return;
-      } catch {
-        // Cancelled; fall back to copy
-      }
+    const outcome = await shareTextNative(`${report.name} की जन्म कुंडली`, shareSummary);
+    if (outcome === 'copied') {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
     }
-    await handleCopy();
-  }, [handleCopy, report, shareSummary]);
+  }, [report, shareSummary]);
 
   return (
     <div className="space-y-6 pb-24 md:pb-12">
@@ -473,6 +497,27 @@ export const JanamKundliView: React.FC<JanamKundliViewProps> = ({onOpenBhakti}) 
             </div>
 
             <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <button
+                type="button"
+                onClick={handleToggleSpeak}
+                className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold cursor-pointer ${
+                  isSpeaking
+                    ? 'bg-[#C85A17] text-white'
+                    : 'border border-[#DFD8C8] bg-white text-[#17211F] dark:border-[#2C3A35] dark:bg-[#1E2A26] dark:text-[#F0ECE2]'
+                }`}
+              >
+                {isSpeaking ? (
+                  <>
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                    <span>रोकें</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-4 w-4 text-[#1A4A43] dark:text-[#E2B459]" />
+                    <span>सुनें</span>
+                  </>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => void handleCopy()}

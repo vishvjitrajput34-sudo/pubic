@@ -64,6 +64,104 @@ export const triggerLightHaptic = async (): Promise<void> => {
   }
 };
 
+export const triggerSuccessHaptic = async (): Promise<void> => {
+  if (!isNativePlatform()) return;
+  try {
+    const {Haptics, NotificationType} = await import('@capacitor/haptics');
+    await Haptics.notification({type: NotificationType.Success});
+  } catch {
+    // Ignore haptic failures
+  }
+};
+
+const blobToBase64 = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('Failed to read blob'));
+    reader.readAsDataURL(blob);
+  });
+
+/**
+ * Shares plain text reliably across Capacitor Android APK (`@capacitor/share`),
+ * mobile browsers (`navigator.share`), and clipboard fallback.
+ */
+export const shareTextNative = async (
+  title: string,
+  text: string
+): Promise<'shared' | 'copied' | 'cancelled'> => {
+  if (isNativePlatform()) {
+    try {
+      const {Share} = await import('@capacitor/share');
+      await Share.share({title, text, dialogTitle: title});
+      return 'shared';
+    } catch (err) {
+      if (err instanceof Error && /cancel/i.test(err.message)) {
+        return 'cancelled';
+      }
+      // Fall through to web share / clipboard
+    }
+  }
+  if (typeof navigator !== 'undefined' && navigator.share) {
+    try {
+      await navigator.share({title, text});
+      return 'shared';
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return 'copied';
+  } catch {
+    return 'cancelled';
+  }
+};
+
+/**
+ * Writes a Blob (image card or PDF) into Capacitor Cache directory and opens
+ * Android's native Share sheet — requires zero runtime storage permissions.
+ */
+export const saveAndShareBlobNative = async (
+  blob: Blob,
+  fileName: string,
+  title: string,
+  text?: string
+): Promise<'shared' | 'unsupported' | 'cancelled'> => {
+  if (!isNativePlatform()) return 'unsupported';
+  try {
+    const [{Filesystem, Directory}, {Share}] = await Promise.all([
+      import('@capacitor/filesystem'),
+      import('@capacitor/share'),
+    ]);
+    const base64Data = await blobToBase64(blob);
+    const written = await Filesystem.writeFile({
+      path: fileName,
+      data: base64Data,
+      directory: Directory.Cache,
+      recursive: true,
+    });
+    await Share.share({
+      title,
+      text,
+      url: written.uri,
+      dialogTitle: title,
+    });
+    return 'shared';
+  } catch (err) {
+    if (err instanceof Error && /cancel/i.test(err.message)) {
+      return 'cancelled';
+    }
+    return 'unsupported';
+  }
+};
+
 /**
  * Handles the Android hardware back button cleanly:
  * calls `onBack()`, and minimizes/exits the app only if `onBack()` returns false.

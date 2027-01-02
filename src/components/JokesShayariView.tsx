@@ -1,5 +1,6 @@
-import React, {useCallback, useMemo, useState} from 'react';
-import {speakText} from '../lib/speech';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import {speakText, stopSpeech} from '../lib/speech';
+import {shareTextNative} from '../lib/nativeBridge';
 import {
   Check,
   Copy,
@@ -9,6 +10,7 @@ import {
   Search,
   Share2,
   Shuffle,
+  Square,
   Trash2,
   Volume2,
   X,
@@ -54,6 +56,13 @@ export const JokesShayariView: React.FC<JokesShayariViewProps> = ({onCreateCard}
     loadShortFavorites('favShayari')
   );
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, []);
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newText, setNewText] = useState('');
@@ -144,22 +153,30 @@ export const JokesShayariView: React.FC<JokesShayariViewProps> = ({onCreateCard}
 
   const handleShare = async (item: ShortTextItem) => {
     const content = item.author ? `${item.text}\n— ${item.author}` : item.text;
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: isShayari ? 'Hindi Shayari' : 'Hindi Joke',
-          text: content,
-        });
-        return;
-      } catch {
-        // User cancelled or share failed; fall through to copy
-      }
+    const outcome = await shareTextNative(
+      isShayari ? 'Hindi Shayari' : 'Hindi Joke',
+      content
+    );
+    if (outcome === 'copied') {
+      setCopiedId(item.id);
+      window.setTimeout(() => setCopiedId((curr) => (curr === item.id ? null : curr)), 1800);
     }
-    await handleCopy(item);
   };
 
   const handleReadAloud = (item: ShortTextItem) => {
-    speakText(item.text.replace(/\n/g, ' '), {fallbackLang: 'hi-IN'});
+    if (speakingId === item.id) {
+      stopSpeech();
+      setSpeakingId(null);
+      return;
+    }
+    stopSpeech();
+    setSpeakingId(item.id);
+    const ok = speakText(item.text.replace(/\n/g, ' '), {
+      fallbackLang: 'hi-IN',
+      onEnd: () => setSpeakingId((cur) => (cur === item.id ? null : cur)),
+      onError: () => setSpeakingId((cur) => (cur === item.id ? null : cur)),
+    });
+    if (!ok) setSpeakingId(null);
   };
 
   const handleShuffle = () => {
@@ -302,10 +319,18 @@ export const JokesShayariView: React.FC<JokesShayariViewProps> = ({onCreateCard}
               <button
                 type="button"
                 onClick={() => handleReadAloud(spotlightItem)}
-                className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl bg-[#ECE8DF]/80 text-[#17211F] hover:bg-[#E1DBD0] dark:bg-[#111716] dark:text-[#EAE6DC] cursor-pointer"
-                aria-label="Listen aloud"
+                className={`flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl cursor-pointer ${
+                  speakingId === spotlightItem.id
+                    ? 'bg-[#1A4A43] text-[#F6F4EF] dark:bg-[#E2B459] dark:text-[#101615]'
+                    : 'bg-[#ECE8DF]/80 text-[#17211F] hover:bg-[#E1DBD0] dark:bg-[#111716] dark:text-[#EAE6DC]'
+                }`}
+                aria-label={speakingId === spotlightItem.id ? 'Stop audio' : 'Listen aloud'}
               >
-                <Volume2 className="h-4 w-4" />
+                {speakingId === spotlightItem.id ? (
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                ) : (
+                  <Volume2 className="h-4 w-4" />
+                )}
               </button>
               <button
                 type="button"
@@ -537,10 +562,18 @@ export const JokesShayariView: React.FC<JokesShayariViewProps> = ({onCreateCard}
                       <button
                         type="button"
                         onClick={() => handleReadAloud(item)}
-                        className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-[#5E6C68] hover:bg-black/5 dark:text-[#8E9E99] dark:hover:bg-white/10 cursor-pointer"
-                        aria-label="Read aloud"
+                        className={`flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg cursor-pointer ${
+                          speakingId === item.id
+                            ? 'bg-[#1A4A43] text-[#F6F4EF] dark:bg-[#E2B459] dark:text-[#101615]'
+                            : 'text-[#5E6C68] hover:bg-black/5 dark:text-[#8E9E99] dark:hover:bg-white/10'
+                        }`}
+                        aria-label={speakingId === item.id ? 'Stop audio' : 'Read aloud'}
                       >
-                        <Volume2 className="h-4 w-4" />
+                        {speakingId === item.id ? (
+                          <Square className="h-3.5 w-3.5 fill-current" />
+                        ) : (
+                          <Volume2 className="h-4 w-4" />
+                        )}
                       </button>
                       <button
                         type="button"

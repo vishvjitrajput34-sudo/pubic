@@ -31,6 +31,11 @@ import {
   saveHabitStore,
   type HabitStore,
 } from '../lib/dailyHabits';
+import {
+  isNativePlatform,
+  triggerLightHaptic,
+  triggerSuccessHaptic,
+} from '../lib/nativeBridge';
 import {speakText, stopSpeech} from '../lib/speech';
 
 type HubTab = 'checklist' | 'counter' | 'quiz' | 'mood';
@@ -130,12 +135,16 @@ export const DailyHabitHub: React.FC<DailyHabitHubProps> = ({
   );
 
   const handleIncrementCounter = useCallback(() => {
-    try {
-      if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate(18);
+    if (isNativePlatform()) {
+      void triggerLightHaptic();
+    } else {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate(18);
+        }
+      } catch {
+        // Ignore vibration errors
       }
-    } catch {
-      // Ignore vibration errors
     }
     setStore((prev) => {
       const todayMap = prev.counterByDate[todayKey] ?? {};
@@ -145,11 +154,15 @@ export const DailyHabitHub: React.FC<DailyHabitHubProps> = ({
       const shouldMarkTask = nextVal >= targetCount && !existingDone.includes(doneTaskId);
       const nextDone = shouldMarkTask ? [...existingDone, doneTaskId] : existingDone;
 
-      if (nextVal === targetCount && typeof navigator !== 'undefined' && navigator.vibrate) {
-        try {
-          navigator.vibrate([30, 50, 30]);
-        } catch {
-          // Ignore
+      if (nextVal === targetCount) {
+        if (isNativePlatform()) {
+          void triggerSuccessHaptic();
+        } else if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          try {
+            navigator.vibrate([30, 50, 30]);
+          } catch {
+            // Ignore
+          }
         }
       }
 

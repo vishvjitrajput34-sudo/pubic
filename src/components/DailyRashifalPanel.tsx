@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {RASHI_META} from '../data/kundliData';
 import {speakText, stopSpeech} from '../lib/speech';
+import {shareTextNative} from '../lib/nativeBridge';
 import type {KundliInput} from '../lib/kundli';
 import {
   type DailyRashifal,
@@ -127,19 +128,12 @@ const useRashifalActions = (
   }, [shareText]);
 
   const handleShare = useCallback(async () => {
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: `आज का राशिफल · ${data.rashiNameHi}`,
-          text: shareText,
-        });
-        return;
-      } catch {
-        // Cancelled; fall back to copy
-      }
+    const outcome = await shareTextNative(`आज का राशिफल · ${data.rashiNameHi}`, shareText);
+    if (outcome === 'copied') {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
     }
-    await handleCopy();
-  }, [data.rashiNameHi, handleCopy, shareText]);
+  }, [data.rashiNameHi, shareText]);
 
   return {copied, speaking, handleCopy, handleShare, handleToggleSpeak, stopSpeaking};
 };

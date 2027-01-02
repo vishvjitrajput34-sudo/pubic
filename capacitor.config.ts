@@ -2,7 +2,7 @@ import type {CapacitorConfig} from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'app.lanternleaf.storybook',
-  appName: 'Lanternleaf',
+  appName: 'GyanDeep',
   webDir: 'dist',
   backgroundColor: '#1A4A43',
   server: {

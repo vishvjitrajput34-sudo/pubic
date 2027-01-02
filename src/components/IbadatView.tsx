@@ -24,6 +24,7 @@ import {
   QURAN_HERO_BANNER_PATH,
 } from '../data/islamicData';
 import {CompleteQuranReader} from './CompleteQuranReader';
+import {shareTextNative} from '../lib/nativeBridge';
 import {speakText, stopSpeech} from '../lib/speech';
 
 export interface IslamicCardPayload {
@@ -116,17 +117,13 @@ export const IbadatView: React.FC<IbadatViewProps> = ({onCreateIslamicCard}) => 
 
   const handleShare = useCallback(
     async (id: string, title: string, text: string) => {
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        try {
-          await navigator.share({title, text});
-          return;
-        } catch {
-          // User cancelled
-        }
+      const res = await shareTextNative(title, text);
+      if (res === 'copied') {
+        setCopiedId(id);
+        window.setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1800);
       }
-      await handleCopy(id, text);
     },
-    [handleCopy]
+    []
   );
 
   const handleStopSpeak = useCallback(() => {
@@ -384,7 +381,7 @@ export const IbadatView: React.FC<IbadatViewProps> = ({onCreateIslamicCard}) => 
               const hid = `hadith-${h.id}`;
               const isSaved = bookmarks.includes(hid);
               const spoken = `${h.titleHi}। ${h.translationHi}। सीख: ${h.lessonHi}। हवाला: ${h.source}`;
-              const shareText = `${h.titleHi}\n\n${h.arabic ? `${h.arabic}\n` : ''}“${h.translationHi}”\n\nसीख: ${h.lessonHi}\nस्रोत: ${h.source}\n— Lanternleaf`;
+              const shareText = `${h.titleHi}\n\n${h.arabic ? `${h.arabic}\n` : ''}“${h.translationHi}”\n\nसीख: ${h.lessonHi}\nस्रोत: ${h.source}\n— GyanDeep`;
               return (
                 <article
                   key={h.id}
@@ -565,7 +562,7 @@ export const IbadatView: React.FC<IbadatViewProps> = ({onCreateIslamicCard}) => 
               const sid = `scr-${p.id}`;
               const isSaved = bookmarks.includes(sid);
               const spoken = `${p.chapterTitleHi}। ${p.headingHi}। ${p.textHi}। सीख: ${p.reflectionHi}`;
-              const shareText = `${scriptureMeta.titleHi} — ${p.chapterTitleHi}\n\n“${p.textHi}”\n\nचिंतन: ${p.reflectionHi}\n(${p.reference}) — Lanternleaf`;
+              const shareText = `${scriptureMeta.titleHi} — ${p.chapterTitleHi}\n\n“${p.textHi}”\n\nचिंतन: ${p.reflectionHi}\n(${p.reference}) — GyanDeep`;
               return (
                 <article
                   key={p.id}

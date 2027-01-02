@@ -1,3 +1,5 @@
+import {isNativePlatform, saveAndShareBlobNative} from './nativeBridge';
+
 export const GANESH_COVER_PATH = '/src/assets/images/shri_ganesh_cover_1798491906748.jpg';
 export const DEVELOPER_PHOTO_PATH =
   '/assets/aistudio/WhatsApp_Image_2026-12-27_at_1.14.50_AM_f3d7fcaf.jpeg';
@@ -382,6 +384,9 @@ export const sharePdfFile = async (
   fileName: string,
   title: string
 ): Promise<'shared' | 'unsupported' | 'cancelled'> => {
+  if (isNativePlatform()) {
+    return saveAndShareBlobNative(blob, fileName, title);
+  }
   if (typeof navigator === 'undefined' || !navigator.share) {
     return 'unsupported';
   }

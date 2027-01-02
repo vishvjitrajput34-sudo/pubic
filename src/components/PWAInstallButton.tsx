@@ -55,7 +55,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center"
             role="dialog"
             aria-modal="true"
-            aria-label="Install Lanternleaf on iOS"
+            aria-label="Install GyanDeep on iOS"
           >
             <div className="sheet-enter w-full max-w-sm rounded-3xl bg-[#F6F4EF] p-6 text-[#17211F] shadow-2xl dark:bg-[#18211F] dark:text-[#EAE6DC]">
               <div className="flex items-start justify-between gap-4">
@@ -72,7 +72,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               <ol className="mt-4 space-y-3 text-sm leading-relaxed text-[#3E4C48] dark:text-[#C8D0CC]">
                 <li>1. Tap the <strong>Share</strong> icon in your Safari toolbar.</li>
                 <li>2. Scroll down and select <strong>Add to Home Screen</strong>.</li>
-                <li>3. Tap <strong>Add</strong> to open Lanternleaf offline anytime.</li>
+                <li>3. Tap <strong>Add</strong> to open GyanDeep offline anytime.</li>
               </ol>
               <button
                 type="button"

@@ -110,7 +110,7 @@ const pageFooter = (pageNum: number): string => `
   <div class="page-footer">
     <span class="pg-spacer"></span>
     <span class="pg-badge">${pageNum}</span>
-    <span class="pg-brand">Lanternleaf</span>
+    <span class="pg-brand">GyanDeep</span>
   </div>`;
 
 const wrapPage = (pageNum: number, title: string, bodyHtml: string, isFirst = false): string => `
@@ -1390,7 +1390,7 @@ export const buildKundliPatrikaHtml = (
       <div class="brand-lockup">
         ${APP_LOGO_SVG}
         <div>
-          <div class="brand-lockup-name">Lanternleaf</div>
+          <div class="brand-lockup-name">GyanDeep</div>
           <div class="brand-lockup-tag">कहानी · भक्ति · पंचांग · संपूर्ण कुंडली</div>
         </div>
       </div>
@@ -1418,7 +1418,7 @@ export const buildKundliPatrikaHtml = (
     <div class="closing-message">
       <div class="ornament" style="width:240px;"><span>✦</span></div>
       <p>
-        Lanternleaf का उद्देश्य भारतीय संस्कृति, लोक-कथाओं, भक्ति साधना, दैनिक पंचांग एवं वैदिक ज्योतिष को सरल, सुंदर और विश्वसनीय रूप में आपके जीवन से जोड़ना है। यह जन्म पत्रिका लाहिड़ी निरयण अयनांश पर आधारित संपूर्ण ऑफ़लाइन गणना द्वारा तैयार की गई है।
+        GyanDeep का उद्देश्य भारतीय संस्कृति, लोक-कथाओं, भक्ति साधना, दैनिक पंचांग एवं वैदिक ज्योतिष को सरल, सुंदर और विश्वसनीय रूप में आपके जीवन से जोड़ना है। यह जन्म पत्रिका लाहिड़ी निरयण अयनांश पर आधारित संपूर्ण ऑफ़लाइन गणना द्वारा तैयार की गई है।
       </p>
       <p style="font-size:18px;font-weight:700;color:#C95B14;margin-top:12px;">॥ शुभम् भवतु · कल्याणमस्तु ॥</p>
       <div class="ornament" style="width:240px;margin-top:10px;"><span>✦</span></div>
@@ -1433,7 +1433,7 @@ export const buildKundliPatrikaHtml = (
           <div class="closing-brand">
             ${APP_LOGO_SVG}
             <div style="text-align:left;">
-              <div style="font-size:19px;font-weight:700;line-height:1.1;">Lanternleaf</div>
+              <div style="font-size:19px;font-weight:700;line-height:1.1;">GyanDeep</div>
               <div style="font-size:10.5px;opacity:0.9;">Generated on ${esc(generatedLabel)}</div>
             </div>
           </div>
@@ -1441,7 +1441,7 @@ export const buildKundliPatrikaHtml = (
           <div class="closing-links">
             📍 Khagaria, Bihar, India<br/>
             📸 Instagram: <a href="${INSTAGRAM_URL}" target="_blank" rel="noopener noreferrer">@singh_vishvjit</a><br/>
-            💬 WhatsApp Channel: <a href="${WHATSAPP_CHANNEL_URL}" target="_blank" rel="noopener noreferrer">Join Lanternleaf Updates Channel</a>
+            💬 WhatsApp Channel: <a href="${WHATSAPP_CHANNEL_URL}" target="_blank" rel="noopener noreferrer">Join GyanDeep Updates Channel</a>
           </div>
         </div>
       </div>

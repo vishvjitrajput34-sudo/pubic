@@ -485,7 +485,7 @@ export default function App() {
                 className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-[#E2B459]/75 sm:h-8 sm:w-8"
               />
             )}
-            <span>Lanternleaf</span>
+            <span>GyanDeep</span>
           </button>
 
           {/* Zone 2: Desktop concise single-line nav links */}
@@ -680,7 +680,7 @@ export default function App() {
                 message: payload.text,
                 footerTag:
                   payload.source === 'jokes'
-                    ? 'हँसी-मज़ाक · Lanternleaf'
+                    ? 'हँसी-मज़ाक · GyanDeep'
                     : payload.author
                       ? `— ${payload.author}`
                       : `हिंदी शायरी · ${payload.category}`,
@@ -734,7 +734,12 @@ export default function App() {
             )}
 
             {createMode === 'card' && !editingStory ? (
-              <GreetingCardStudio initialDraft={cardDraft} faithMode={appPrefs.faithMode} />
+              <GreetingCardStudio
+                initialDraft={cardDraft}
+                faithMode={appPrefs.faithMode}
+                onExit={() => setActiveTab('library')}
+                onSwitchToStory={() => setCreateMode('story')}
+              />
             ) : (
               <StoryCreator
                 initialStory={editingStory}
@@ -766,7 +771,7 @@ export default function App() {
       <footer className="mx-auto max-w-6xl px-4 pb-24 pt-2 sm:px-6 md:pb-10 lg:px-8">
         <div className="flex flex-col items-center justify-between gap-3 border-t border-[#E2DCD0] pt-6 text-center text-xs text-[#55635F] sm:flex-row sm:text-left dark:border-[#22302C] dark:text-[#9EB0AA]">
           <p>
-            Lanternleaf · Developed by{' '}
+            GyanDeep (ज्ञानदीप) · Developed by{' '}
             <span className="font-semibold text-[#17211F] dark:text-[#F0ECE2]">
               Vishvjeet Kumar Singh
             </span>{' '}
